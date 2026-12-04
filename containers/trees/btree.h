@@ -1,4 +1,6 @@
 
+/** @brief Árbol B: página, iterador en orden y BaseBTree con ganchos virtuales de balanceo. @file btree.h @ingroup trees */
+
 #ifndef __BTREE_H__
 #define __BTREE_H__
 #include "../core/general_node.h"
@@ -11,6 +13,7 @@
 #include <memory>
 #include <optional>
 #include <stdexcept>
+#include <typeinfo>
 #include <utility>
 #include <vector>
 
@@ -18,10 +21,7 @@
 template <typename T, typename Compare>
 struct BTreeKeyTraits : public DefaultTraits<T, Compare>, public VectorTraits<T> {};
 
-/**
- * @class BTreePage
- * @ingroup trees
- */
+/** @brief Página de un árbol B: claves ordenadas, hijos propietarios y enlace al padre. @ingroup trees */
 template <typename T, typename Compare>
 class BTreePage {
 public:
@@ -41,7 +41,7 @@ private:
     Size     m_capacity;           // Máximo de claves en estado estable
 
     /// @throws std::out_of_range Si `pos >= limit`.
-    static void checkRange(Index pos, Size limit, const char* what) {
+    static void checkRange(Index pos, Size limit, const Char* what) {
         if (pos >= limit) throw std::out_of_range(what);
     }
 
@@ -209,10 +209,7 @@ public:
 };
 
 
-/**
- * @class BTreeIterator
- 
- */
+/** @brief Iterador en orden (ascendente o descendente) sobre las páginas de un árbol B. @ingroup trees */
 template <typename T, typename Compare, Direction Dir>
 class BTreeIterator : public GeneralIterator<BTreeIterator<T, Compare, Dir>, GeneralNode<T>> {
 public:
@@ -319,10 +316,7 @@ class BaseBTree;
 template <typename Traits>
 using BTree = BaseBTree<Traits, Callable, Applicable, Searchable, Reversible, Printable, Readable, Drawable>;
 
-/**
- * @class BaseBTree
- 
- */
+/** @brief Árbol B de orden m; capacidad, mínimo y balanceo son ganchos virtuales que redefine B*. @ingroup trees */
 template <typename Traits, template <typename> typename... Mixins>
 class BaseBTree : public GeneralContainer<Traits, Mixins...> {
 public:
@@ -487,6 +481,37 @@ protected:
     }
 
 
+    /// Indica si `other` tiene el mismo tipo dinámico y, por tanto, las mismas reglas de balanceo.
+    bool same_rules(const BaseBTree& other) const { return typeid(*this) == typeid(other); }
+
+    /// Copia páginas, orden y tamaño de `other` (mismas reglas).
+    void clone_from(const BaseBTree& other) {
+        std::scoped_lock lock(this->m_mutex, other.m_mutex);
+        PageOwner copy = other.m_root ? other.m_root->clone() : nullptr;
+        m_root  = std::move(copy);
+        m_order = other.m_order;
+        m_size  = other.m_size;
+    }
+
+    /// Toma páginas, orden y tamaño de `other`, que queda vacío (mismas reglas).
+    void steal_from(BaseBTree& other) noexcept {
+        this->move_from(other, [&]{
+            m_root  = std::exchange(other.m_root, nullptr);
+            m_order = other.m_order;
+            m_size  = std::exchange(other.m_size, Size{});
+        });
+    }
+
+    /// Reemplaza las claves por las de `other` insertándolas con el orden y las reglas propias.
+    void adopt_keys(const BaseBTree& other) {
+        std::scoped_lock lock(this->m_mutex, other.m_mutex);
+        Buffer items;
+        items.reserve(other.m_size);
+        for (const Node& node : other) items.push_back(node.getValue(), node.getRef());
+        clear();
+        for (const Node& node : items) insert(node.getValue(), node.getRef());
+    }
+
     /// Propaga el overflow hacia la raíz, creciendo el árbol si hace falta.
     void propagate_overflow(PagePtr page) {
         while (page && page->isOverflow()) {
@@ -532,29 +557,29 @@ public:
         if (order < MinOrder) throw std::invalid_argument("El orden del arbol B debe ser al menos 3");
     }
 
-    BaseBTree(const BaseBTree& other) : Parent::Core(), Parent() { *this = other; }
+    BaseBTree(const BaseBTree& other) : Parent::Core(), Parent() { clone_from(other); }
     /// El origen queda vacío y reutilizable.
-    BaseBTree(BaseBTree&& other) noexcept : Parent() { *this = std::move(other); }
+    BaseBTree(BaseBTree&& other) noexcept : Parent() { steal_from(other); }
 
     virtual ~BaseBTree() { clear(); }
-//
+
+    /// Mismo tipo dinámico: copia orden y forma; si no, conserva orden y reglas y reinserta las claves.
     BaseBTree& operator=(const BaseBTree& other) {
         if (this == &other) return *this;
-        std::scoped_lock lock(this->m_mutex, other.m_mutex);
-        PageOwner copy = other.m_root ? other.m_root->clone() : nullptr;
-        m_root  = std::move(copy);
-        m_order = other.m_order;
-        m_size  = other.m_size;
+        if (same_rules(other)) clone_from(other);
+        else                   adopt_keys(other);
         return *this;
     }
 
-    /// Transfiere el contenido; el origen queda vacío y reutilizable.
-    BaseBTree& operator=(BaseBTree&& other) noexcept {
-        this->move_from(other, [&]{
-            m_root  = std::exchange(other.m_root, nullptr);
-            m_order = other.m_order;
-            m_size  = std::exchange(other.m_size, Size{});
-        });
+    /// Transfiere el contenido; entre tipos distintos reinserta (puede asignar y lanzar) y el origen queda vacío.
+    BaseBTree& operator=(BaseBTree&& other) {
+        if (this == &other) return *this;
+        if (same_rules(other)) {
+            steal_from(other);
+        } else {
+            adopt_keys(other);
+            other.clear();
+        }
         return *this;
     }
 
@@ -638,19 +663,28 @@ public:
         for (const Node& node : items) insert(node.getValue(), node.getRef());
     }
 
-    /// Raíz de solo lectura 
-    const Page* getRoot() const { return m_root.get(); }
+    /// Raíz de solo lectura; para usarla retenga `mutex()` mientras otro hilo escribe.
+    const Page* getRoot() const {
+        std::lock_guard lock(m_mutex);
+        return m_root.get();
+    }
 
     /// Acceso público a `min_keys()`.
     Size minKeysFor(const Page& page) const { return min_keys(page); }
     /// Acceso público a `capacity()`.
     Size capacityFor(bool isRoot) const { return capacity(isRoot); }
 
-    // Recorridos
-    ForwardIterator  begin()  const override { return ForwardIterator(m_root.get()); }
-    ForwardIterator  end()    const override { return ForwardIterator(nullptr); }
-    BackwardIterator rbegin() const { return BackwardIterator(m_root.get()); }
-    BackwardIterator rend()   const { return BackwardIterator(nullptr); }
+    /// Recorridos: el descenso inicial ocurre bajo el mutex; avanzar el iterador requiere retener `mutex()`.
+    ForwardIterator begin() const override {
+        std::lock_guard lock(m_mutex);
+        return ForwardIterator(m_root.get());
+    }
+    ForwardIterator  end()  const override { return ForwardIterator(nullptr); }
+    BackwardIterator rbegin() const {
+        std::lock_guard lock(m_mutex);
+        return BackwardIterator(m_root.get());
+    }
+    BackwardIterator rend() const { return BackwardIterator(nullptr); }
 };
 
 #endif // __BTREE_H__

@@ -1,8 +1,4 @@
-/**
- * @file btree_validator.h
- * @ingroup trees
- * @brief Validador de invariantes para árboles derivados de `BaseBTree`.
- */
+/** @brief Validador de invariantes para árboles derivados de `BaseBTree`. @file btree_validator.h @ingroup trees */
 
 #ifndef __BTREE_VALIDATOR_H__
 #define __BTREE_VALIDATOR_H__
@@ -10,12 +6,7 @@
 #include <optional>
 #include <string>
 
-/**
- * @class BTreeValidator
- * @ingroup trees
- * @brief Verifica orden, separadores, ocupación (`minKeysFor()`/`capacityFor()`), profundidad, enlaces y tamaño.
- 
- */
+/** @brief Verifica orden, separadores, ocupación (`minKeysFor()`/`capacityFor()`), profundidad, enlaces y tamaño. @class BTreeValidator btree_validator.h btree_validator.h @ingroup trees */
 template <typename Tree>
 class BTreeValidator {
 public:

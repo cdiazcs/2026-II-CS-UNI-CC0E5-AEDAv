@@ -1,8 +1,4 @@
-/**
- * @file heap.h
- * @ingroup trees
- * @brief Montículo binario genérico (`BaseHeap` / `Heap`, `MinHeap`, `MaxHeap`) con restauración de invariante.
- */
+/** @brief Montículo binario genérico (`BaseHeap` / `Heap`, `MinHeap`, `MaxHeap`) con restauración de invariante. @file heap.h @ingroup trees */
 
 #ifndef __HEAP_H__
 #define __HEAP_H__
@@ -31,13 +27,7 @@ class BaseHeap;
 template <typename Traits>
 using Heap = BaseHeap<Traits, Callable, Applicable, Printable, Readable>;
 
-/**
- * @class BaseHeap
- * @brief Montículo binario thread-safe almacenado sobre un `Vector` interno.
- *
- * @tparam Traits Rasgos del montículo (`HeapAscTraits` o `HeapDescTraits`).
- * @tparam Mixins Lista de mixins aplicados al contenedor.
- */
+/** @brief Montículo binario thread-safe almacenado sobre un `Vector` interno. @tparam Traits Rasgos del montículo (`HeapAscTraits` o `HeapDescTraits`). @tparam Mixins Lista de mixins aplicados al contenedor. @class BaseHeap */
 template <typename Traits, template <typename> typename... Mixins>
 class BaseHeap : public GeneralContainer<Traits, Mixins...> {
 public:
@@ -77,7 +67,7 @@ public:
     }
 
     /** @brief Retorna el número de elementos en el montículo. */
-    size_t size() const {
+    Size size() const {
         std::lock_guard lock(m_mutex);
         return m_data.size();
     }
@@ -85,17 +75,13 @@ public:
     /** @brief Inserta `(value, ref)` y restaura la propiedad de montículo hacia arriba. */
     void push(const value_type &value, Ref ref);
     /** @brief Flota el elemento en `index` hacia la raíz mientras supere a su padre según `Compare`. */
-    void HeapifyUp(size_t index);
+    void HeapifyUp(Size index);
     /** @brief Extrae y retorna la raíz del montículo reordenando el resto con `HeapifyDown(0)`. */
     Node pop();
     /** @brief Hunde el elemento en `index` hacia las hojas restaurando la invariante de montículo. */
-    void HeapifyDown(size_t index);
+    void HeapifyDown(Size index);
 
-    /**
-     * @brief Restaura la invariante de montículo tras modificaciones externas (por ejemplo vía `ApplyFunction`).
-     *
-     * @image html heap_rebuild.svg "Ciclo de invariante de reconstrucción en Heap"
-     */
+    /** @brief Restaura la invariante de montículo tras modificaciones externas (por ejemplo vía `ApplyFunction`). @image html heap_rebuild.svg "Ciclo de invariante de reconstrucción en Heap" */
     void rebuild() override;
 
     ForwardIterator begin() const override { return m_data.begin(); }
@@ -110,9 +96,9 @@ void BaseHeap<Traits, Mixins...>::push(const value_type &value, Ref ref) {
 }
 
 template <typename Traits, template <typename> typename... Mixins>
-void BaseHeap<Traits, Mixins...>::HeapifyUp(size_t index) {
+void BaseHeap<Traits, Mixins...>::HeapifyUp(Size index) {
     while (index > 0) {
-        size_t parentIndex = (index - 1) / 2;
+        Size parentIndex = (index - 1) / 2;
         if (Compare()(m_data[index].getValue(), m_data[parentIndex].getValue())) {
             std::swap(m_data[index], m_data[parentIndex]);
             index = parentIndex;
@@ -136,11 +122,11 @@ auto BaseHeap<Traits, Mixins...>::pop() -> Node {
 }
 
 template <typename Traits, template <typename> typename... Mixins>
-void BaseHeap<Traits, Mixins...>::HeapifyDown(size_t index) {
+void BaseHeap<Traits, Mixins...>::HeapifyDown(Size index) {
     while (true) {
-        size_t l = (index * 2) + 1;
-        size_t r = l + 1;
-        size_t best = index;
+        Size l = (index * 2) + 1;
+        Size r = l + 1;
+        Size best = index;
         if (l < size() && Compare()(m_data[l].getValue(), m_data[best].getValue())) best = l;
         if (r < size() && Compare()(m_data[r].getValue(), m_data[best].getValue())) best = r;
         if (best == index) break;
@@ -152,7 +138,7 @@ void BaseHeap<Traits, Mixins...>::HeapifyDown(size_t index) {
 template <typename Traits, template <typename> typename... Mixins>
 void BaseHeap<Traits, Mixins...>::rebuild() {
     std::lock_guard lock(m_mutex);
-    for (size_t i=1; i<size(); ++i) HeapifyUp(i);
+    for (Size i=1; i<size(); ++i) HeapifyUp(i);
 }
 
 class MinHeap : public Heap<HeapAscTraits<TX>> {

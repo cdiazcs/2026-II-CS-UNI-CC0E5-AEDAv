@@ -1,8 +1,4 @@
-/**
- * @file circular_linked_list.h
- * @ingroup lists
- * @brief Lista circular simplemente enlazada (`BaseCircularLinkedList` / `CircularLinkedList`).
- */
+/** @brief Lista circular simplemente enlazada (`BaseCircularLinkedList` / `CircularLinkedList`). @file circular_linked_list.h @ingroup lists */
 
 #ifndef __CIRCULAR_LINKEDLIST_H__
 #define __CIRCULAR_LINKEDLIST_H__
@@ -16,10 +12,7 @@ class BaseCircularLinkedList;
 template <typename Traits>
 using CircularLinkedList = BaseCircularLinkedList<Traits, Callable, Searchable, Applicable, Printable, Readable, Drawable>;
 
-/**
- * @class BaseCircularLinkedList
- * @brief Extiende `BaseLinkedList` cerrando el ciclo `m_pTail->m_pNext = m_pRoot`.
- */
+/** @brief Extiende `BaseLinkedList` cerrando el ciclo `m_pTail->m_pNext = m_pRoot`. @class BaseCircularLinkedList */
 template <typename Traits, template <typename> typename... Mixins>
 class BaseCircularLinkedList : virtual public BaseLinkedList<Traits, Mixins...> {
 public:

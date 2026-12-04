@@ -1,13 +1,4 @@
-/**
- * @file direction.h
- * @ingroup core
- * @brief Dirección de recorrido (`Direction`) compartida por los iteradores de árboles.
- *
- * Se extrajo de `binary_tree.h` para que otros contenedores (p. ej. `BaseBTree`)
- * la reutilicen sin depender del árbol binario. Conserva el mismo nombre,
- * espacio de nombres, tipo subyacente y valores, por lo que el comportamiento
- * de `BinaryTreeIterator` (que indexa hijos con `Dir` y `1 - Dir`) no cambia.
- */
+/** @brief Dirección de recorrido (`Direction`) compartida por los iteradores de árboles. @details Se extrajo de `binary_tree.h` para que otros contenedores (p. ej. `BaseBTree`) la reutilicen sin depender del árbol binario. Conserva el mismo nombre, espacio de nombres, tipo subyacente y valores, por lo que el comportamiento de `BinaryTreeIterator` (que indexa hijos con `Dir` y `1 - Dir`) no cambia. @file direction.h @ingroup core */
 
 #ifndef __DIRECTION_H__
 #define __DIRECTION_H__

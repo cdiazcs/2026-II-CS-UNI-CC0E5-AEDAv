@@ -1,19 +1,11 @@
-/**
- * @file vertical_tree_layout.h
- * @ingroup layouts
- * @brief Layout vertical compacto de árbol binario (`VerticalTreeLayout`) mediante contornos dinámicos.
- */
+/** @brief Layout vertical compacto de árbol binario (`VerticalTreeLayout`) mediante contornos dinámicos. @file vertical_tree_layout.h @ingroup layouts */
 
 #ifndef __LAYOUTS_VERTICAL_TREE_LAYOUT_H__
 #define __LAYOUTS_VERTICAL_TREE_LAYOUT_H__
 
 #include "tree_layout.h"
 
-/**
- * @class VerticalTreeLayout
- * @brief Proyecta un árbol binario de arriba hacia abajo evitando colisiones mediante fusión de contornos.
- * @tparam Formatter Functor de formateo de nodos.
- */
+/** @brief Proyecta un árbol binario de arriba hacia abajo evitando colisiones mediante fusión de contornos. @tparam Formatter Functor de formateo de nodos. @class VerticalTreeLayout */
 template <typename Formatter = DefaultNodeFormatter>
 class VerticalTreeLayout : public TreeLayout<VerticalTreeLayout<Formatter>, Formatter> {
     friend class BaseLayout<VerticalTreeLayout<Formatter>, Formatter>;

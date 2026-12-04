@@ -1,11 +1,4 @@
-/**
- * @file side_by_side.h
- * @ingroup visualization
- * @brief Compone dos dibujos reutilizando `ConsoleGraphRenderer`.
- *
- * Interpreta los movimientos del cursor y conserva el estilo de cada celda.
- * Alinea los dibujos por ancho visible mediante `visible_length()`.
- */
+/** @brief Compone dos dibujos reutilizando `ConsoleGraphRenderer`. @details Interpreta los movimientos del cursor y conserva el estilo de cada celda. Alinea los dibujos por ancho visible mediante `visible_length()`. @file side_by_side.h @ingroup visualization */
 
 #ifndef __SIDE_BY_SIDE_H__
 #define __SIDE_BY_SIDE_H__
@@ -19,15 +12,7 @@
 #include "render.h"
 #include "layouts/visual_graph.h"
 
-/**
- * @brief Interpreta la salida de `ConsoleGraphRenderer` (movimientos de cursor + SGR) y la convierte en líneas.
- *
- * Secuencias soportadas: `\n`, `\033[nA` (subir), `\033[nB` (bajar),
- * `\033[nG` (columna absoluta), `\033[s` / `\033[u` (guardar / restaurar
- * cursor) y `\033[...m` (estilo). Los caracteres UTF-8 ocupan una celda.
- * @param stream Texto producido por el renderizador.
- * @return Líneas sin espacios finales; pueden contener SGR por celda.
- */
+/** @brief Interpreta la salida de `ConsoleGraphRenderer` (movimientos de cursor + SGR) y la convierte en líneas. @details Secuencias soportadas: `\n`, `\033[nA` (subir), `\033[nB` (bajar), `\033[nG` (columna absoluta), `\033[s` / `\033[u` (guardar / restaurar cursor) y `\033[...m` (estilo). Los caracteres UTF-8 ocupan una celda. @param stream Texto producido por el renderizador. @return Líneas sin espacios finales; pueden contener SGR por celda. */
 inline std::vector<std::string> rasterize_console(const std::string& stream) {
     std::vector<std::vector<std::string>> grid;
     Index row{}, col{}, savedRow{}, savedCol{};
@@ -43,17 +28,17 @@ inline std::vector<std::string> rasterize_console(const std::string& stream) {
 
     Index i{};
     while (i < stream.size()) {
-        char c = stream[i];
+        Char c = stream[i];
         if (c == '\n') { ++row; col = 0; ++i; continue; }
         if (c == '\033' && i + 1 < stream.size() && stream[i + 1] == '[') {
             Index j = i + 2;
             std::string params;
             while (j < stream.size() && (stream[j] < '@' || stream[j] > '~')) params += stream[j++];
             if (j >= stream.size()) break;
-            char command = stream[j];
+            Char command = stream[j];
             Size n{};
             bool hasNumber = false;
-            for (char p : params) {
+            for (Char p : params) {
                 if (p < '0' || p > '9') break;
                 n = n * 10 + (p - '0');
                 hasNumber = true;
@@ -93,12 +78,7 @@ inline std::vector<std::string> rasterize_console(const std::string& stream) {
     return lines;
 }
 
-/**
- * @brief Renderiza `graph` con `ConsoleGraphRenderer` en memoria y lo devuelve como líneas.
- * @param graph Grafo a dibujar (vacío → sin líneas).
- * @param style Estilo de trazo del renderizador.
- * @return Líneas del dibujo (con SGR por celda).
- */
+/** @brief Renderiza `graph` con `ConsoleGraphRenderer` en memoria y lo devuelve como líneas. @param graph Grafo a dibujar (vacío → sin líneas). @param style Estilo de trazo del renderizador. @return Líneas del dibujo (con SGR por celda). */
 inline std::vector<std::string> console_lines(const VisualGraph& graph, ConsoleLineStyle style = ConsoleLineStyle::Rounded) {
     std::ostringstream os;
     ConsoleGraphRenderer(os, style).render(graph);
@@ -112,33 +92,13 @@ inline Size block_width(const std::vector<std::string>& lines) {
     return width;
 }
 
-/**
- * @brief Rellena `text` con espacios hasta `width` columnas visibles.
- * @param text Texto (puede contener ANSI).
- * @param width Ancho visible deseado.
- * @return `text` rellenado (sin truncar si ya es más ancho).
- */
+/** @brief Rellena `text` con espacios hasta `width` columnas visibles. @param text Texto (puede contener ANSI). @param width Ancho visible deseado. @return `text` rellenado (sin truncar si ya es más ancho). */
 inline std::string pad_visible(const std::string& text, Size width) {
     Size len = visible_length(text);
     return len >= width ? text : text + std::string(width - len, ' ');
 }
 
-/**
- * @brief Compone dos dibujos con título, lado a lado o (si no caben) uno debajo del otro.
- *
- * Lado a lado: fila de títulos, fila separadora y luego cada línea como
- * `izquierda ┃ derecha`, con la columna izquierda rellenada a su ancho
- * visible. Si `ancho izquierdo + 3 + ancho derecho > maxWidth`, se apilan:
- * título, subrayado y dibujo, una línea en blanco, y el segundo bloque.
- *
- * @param left Grafo izquierdo (p. ej. "Antes").
- * @param leftTitle Título del bloque izquierdo.
- * @param right Grafo derecho (p. ej. "Después").
- * @param rightTitle Título del bloque derecho.
- * @param maxWidth Ancho máximo en columnas (por defecto 120).
- * @param style Estilo de trazo del renderizador.
- * @return Texto listo para imprimir (termina en `\n`).
- */
+/** @brief Compone dos dibujos con título, lado a lado o (si no caben) uno debajo del otro. @details Lado a lado: fila de títulos, fila separadora y luego cada línea como `izquierda ┃ derecha`, con la columna izquierda rellenada a su ancho visible. Si `ancho izquierdo + 3 + ancho derecho > maxWidth`, se apilan: título, subrayado y dibujo, una línea en blanco, y el segundo bloque. @param left Grafo izquierdo (p. ej. "Antes"). @param leftTitle Título del bloque izquierdo. @param right Grafo derecho (p. ej. "Después"). @param rightTitle Título del bloque derecho. @param maxWidth Ancho máximo en columnas (por defecto 120). @param style Estilo de trazo del renderizador. @return Texto listo para imprimir (termina en `\n`). */
 inline std::string side_by_side(const VisualGraph& left, const std::string& leftTitle,
                                 const VisualGraph& right, const std::string& rightTitle,
                                 Size maxWidth = 120, ConsoleLineStyle style = ConsoleLineStyle::Rounded) {

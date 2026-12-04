@@ -1,8 +1,4 @@
-/**
- * @file demos.h
- * @ingroup demos
- * @brief Declaraciones de las funciones de demostración de estructuras de datos y utilidades.
- */
+/** @brief Declaraciones de las funciones de demostración de estructuras de datos y utilidades. @file demos.h @ingroup demos */
 
 #ifndef __DEMOS_H__
 #define __DEMOS_H__
@@ -36,5 +32,25 @@ void DemoBStarTree();
 void DemoBTreeComparison();
 /** @brief Demostración de inserciones concurrentes en un `BStarTree` con verificación de invariantes. */
 void DemoBTreeConcurrency();
+/** @brief Inserta rectángulos en un R-Tree validando tras cada paso, lo dibuja y consulta una región; true si todo es válido. */
+bool DemoRTree();
+/** @brief Árbol B+ de orden 4: inserta, busca, recorre un rango por las hojas y borra, validando y dibujando con BTreeLayout. */
+bool DemoBPlusTree();
+/** @brief Guarda un árbol B+ en output/ con el formato BPLUS, lo carga y compara orden, registros y referencias. */
+bool DemoBPlusPersistence();
+/** @brief Hilos escritores y lectores sobre un árbol B+; verifica claves, orden por hojas e invariantes. */
+bool DemoBPlusConcurrency();
+/** @brief Grafo ponderado no dirigido: imprime vértices y aristas, prueba rechazos y borrado, y verifica el validador. */
+bool DemoGraph();
+/** @brief Guarda un grafo en output/ con el formato GRAPH, lo carga y compara su serialización. */
+bool DemoGraphPersistence();
+/** @brief Inserciones concurrentes de vértices y aristas en un grafo dirigido; verifica conteos y validador. */
+bool DemoGraphConcurrency();
+/** @brief A* con ZeroHeuristic, EuclideanHeuristic y ManhattanHeuristic sobre la misma cuadrícula; compara ruta, coste y expansiones. */
+bool DemoAStar();
+/** @brief Con AEDAV_WITH_VTK guarda la escena del grafo con ruta A* en output/vtk_astar.png; sin VTK avisa y devuelve true. */
+bool DemoVTKGraph();
+/** @brief Con AEDAV_WITH_VTK guarda la escena del R-Tree en output/vtk_rtree.png; sin VTK avisa y devuelve true. */
+bool DemoVTKRTree();
 
 #endif // __DEMOS_H__

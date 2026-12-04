@@ -1,31 +1,22 @@
-/**
- * @file mixins.h
- * @ingroup core
- * @brief Mixins de consulta, mutación, serialización y visualización para `GeneralContainer`.
- */
+/** @brief Mixins de consulta, mutación, serialización y visualización para `GeneralContainer`. @file mixins.h @ingroup core */
 
 #ifndef __MIXINS__
 #define __MIXINS__
 #include "../../foreach.h"
 #include "container_core.h"
+#include "general_node.h"
+#include <memory>
 #include <ostream>
 #include <istream>
+#include <utility>
 
 // Mixins de consulta
 
-/**
- * @class Callable
- * @brief Mixin de consulta que permite aplicar funciones o predicados sobre el iterable.
- */
+/** @brief Mixin de consulta que permite aplicar funciones o predicados sobre el iterable. @class Callable */
 template <typename Traits>
 class Callable : virtual public IterableCore<Traits> {
 public:
-    /**
-     * @brief Ejecuta `func` sobre los elementos del iterable de forma thread-safe.
-     * @tparam Func Tipo de función o predicado.
-     * @tparam Args Tipos de argumentos adicionales.
-     * @return El resultado de `::call()`.
-     */
+    /** @brief Ejecuta `func` sobre los elementos del iterable de forma thread-safe. @tparam Func Tipo de función o predicado. @tparam Args Tipos de argumentos adicionales. @return El resultado de `::call()`. */
     template<typename Func, typename... Args>
     decltype(auto) call(Func func, Args&&... args) const {
         std::lock_guard lock(this->mutex());
@@ -33,30 +24,21 @@ public:
     }
 };
 
-/**
- * @class Searchable
- * @brief Mixin de consulta que agrega búsqueda del primer nodo que cumple un predicado.
- */
+/** @brief Mixin de consulta que agrega búsqueda del primer nodo que cumple un predicado. @class Searchable */
 template <typename Traits>
 class Searchable : virtual public Callable<Traits> {
 public:
     using Parent    = Callable<Traits>;
     using Node      = typename Parent::Node;
 
-    /**
-     * @brief Busca y retorna la referencia al primer nodo que satisface `func`.
-     * @throws std::runtime_error Si ningún elemento cumple el predicado.
-     */
+    /** @brief Busca y retorna la referencia al primer nodo que satisface `func`. @throws std::runtime_error Si ningún elemento cumple el predicado. */
     template <typename Func, typename... Args>
     Node& FirstThat(Func func, Args&&... args) const {
         return this->call(std::forward<Func>(func), std::forward<Args>(args)...);
     }
 };
 
-/**
- * @class Printable
- * @brief Mixin de consulta que habilita la impresión `[n1,n2,...]` mediante `operator<<`.
- */
+/** @brief Mixin de consulta que habilita la impresión `[n1,n2,...]` mediante `operator<<`. @class Printable */
 template <typename Traits>
 class Printable : virtual public IterableCore<Traits> {
     /** @brief Serializa todos los elementos del iterable en un flujo de salida. */
@@ -71,17 +53,12 @@ class Printable : virtual public IterableCore<Traits> {
 
 // Mixins de contenedor
 
-/**
- * @class Applicable
- * @brief Mixin de mutación que aplica una función a cada elemento y reconstruye invariantes con `rebuild()`.
- */
+/** @brief Mixin de mutación que aplica una función a cada elemento y reconstruye invariantes con `rebuild()`. @class Applicable */
 template <typename Traits>
 class Applicable : virtual public ContainerCore<Traits>,
                    virtual public Callable<Traits> {
 public:
-    /**
-     * @brief Aplica `func` a todos los elementos bajo bloqueo y llama a `rebuild()`.
-     */
+    /** @brief Aplica `func` a todos los elementos bajo bloqueo y llama a `rebuild()`. */
     template <typename Func, typename... Args>
     void ApplyFunction(Func func, Args&&... args) {
         std::lock_guard lock(this->mutex());
@@ -90,10 +67,7 @@ public:
     }
 };
 
-/**
- * @class Reversible
- * @brief Mixin de contenedor que provee iteración inversa (`rbegin()`, `rend()`, `reversed()`, `rcall()`).
- */
+/** @brief Mixin de contenedor que provee iteración inversa (`rbegin()`, `rend()`, `reversed()`, `rcall()`). @class Reversible */
 template <typename Traits>
 class Reversible : virtual public ContainerCore<Traits> {
 public:
@@ -105,63 +79,93 @@ public:
     /** @brief Retorna un iterador al final del recorrido inverso. */
     virtual BackwardIterator rend()   const = 0;
 
-    /**
-     * @brief Retorna una vista de solo lectura en sentido inverso.
-     * @return Instancia de `BaseView` sobre `[rbegin(), rend())`.
-     */
+    /** @brief Retorna una vista de solo lectura en sentido inverso. @return Instancia de `BaseView` sobre `[rbegin(), rend())`. */
     auto reversed() const {
         std::lock_guard lock(this->mutex());
         using ReverseView = typename Traits::template View<Node, BackwardIterator>;
         return ReverseView(this->mutex(), rbegin(), rend());
     }
 
-    /**
-     * @brief Igual que `call()`, pero recorriendo el contenedor en sentido inverso (`rbegin()`/`rend()`).
-     */
+    /** @brief Igual que `call()`, pero recorriendo el contenedor en sentido inverso (`rbegin()`/`rend()`). */
     template<typename Func, typename... Args>
     decltype(auto) rcall(Func func, Args&&... args) const {
         return reversed().call(std::forward<Func>(func), std::forward<Args>(args)...);
     }
 };
 
-/**
- * @class Readable
- * @brief Mixin de contenedor que habilita la deserialización desde un flujo de entrada con formato `[n1,n2,...]`.
- */
+namespace container_stream_detail {
+
+/** @brief Valida una secuencia de nodos entre corchetes con comas de separación. @param is Flujo que queda posicionado después del corchete de cierre al tener éxito. @param read_node Callback que extrae un nodo y devuelve true si lo leyó correctamente. @return true al consumir una secuencia completa, incluida la secuencia vacía. @details El callback debe escribir en almacenamiento provisional y señalar errores de extracción en el flujo. Esta función solo valida la sintaxis de la secuencia. */
+template <typename ReadNode>
+bool read_node_sequence(std::istream& is, ReadNode read_node) {
+    if (!expect(is, '[')) return false;
+
+    is >> std::ws;
+    const auto next = is.peek();
+    if (!is) return false;
+    if (next == ']') {
+        is.get();
+        return !is.fail();
+    }
+
+    for (;;) {
+        std::istream::char_type separator;
+        if (!read_node() || !(is >> separator)) return false;
+        if (separator == ']') return true;
+        if (separator != ',') {
+            is.setstate(std::ios::failbit);
+            return false;
+        }
+    }
+}
+
+} // namespace container_stream_detail
+
+/** @brief Mixin de contenedor que habilita la deserialización desde un flujo de entrada con formato `[n1,n2,...]`. @class Readable */
 template <typename Traits>
 class Readable : virtual public ContainerCore<Traits> {
-    /** @brief Lee nodos desde `is` y los inserta en el contenedor limpiando su contenido previo. */
-    friend std::istream& operator>>(std::istream& is, Readable& container) {
-        std::lock_guard lock(container.mutex());
-        typename Traits::Node::Delim d;
-        typename Traits::Node node;
-        container.clear();
+    struct PendingNode {
+        typename Traits::Node node{};
+        std::unique_ptr<PendingNode> next;
+    };
 
-        is >> d;
-        if (is >> d && d != ']'){
-            is.unget();
-            while(is >> node >> d){
-                container.push_back(node.getValue(), node.getRef());
-                if (d == ']') break;
-            }    
+    struct PendingNodes {
+        std::unique_ptr<PendingNode> head;
+
+        // Destruye la cadena iterativamente incluso si falla el análisis.
+        ~PendingNodes() {
+            while (head) {
+                auto next = std::move(head->next);
+                head = std::move(next);
+            }
         }
+    };
 
-        return is; 
+    /** @brief Valida un contenedor completo antes de reemplazar el contenido previo. */
+    friend std::istream& operator>>(std::istream& is, Readable& container) {
+        PendingNodes pending;
+        auto* tail = &pending.head;
+        if (!container_stream_detail::read_node_sequence(is, [&] {
+            auto item = std::make_unique<PendingNode>();
+            if (!(is >> item->node)) return false;
+            *tail = std::move(item);
+            tail = &(*tail)->next;
+            return true;
+        })) return is;
+
+        std::lock_guard lock(container.mutex());
+        container.clear();
+        for (auto* item = pending.head.get(); item; item = item->next.get())
+            container.push_back(item->node.getValue(), item->node.getRef());
+        return is;
     }
 };
 
-/**
- * @class Drawable
- * @brief Mixin de visualización que proyecta el contenedor a un grafo usando un `Layout` y lo dibuja con un `Renderer`.
- */
+/** @brief Mixin de visualización que proyecta el contenedor a un grafo usando un `Layout` y lo dibuja con un `Renderer`. @class Drawable */
 template <typename Traits>
 class Drawable : virtual public ContainerCore<Traits> {
 public:
-    /**
-     * @brief Construye la representación visual del contenedor y la renderiza.
-     * @param layout Objeto/functor que transforma el contenedor en `VisualGraph`.
-     * @param renderer Objeto encargado de renderizar el `VisualGraph` resultante.
-     */
+    /** @brief Construye la representación visual del contenedor y la renderiza. @param layout Objeto/functor que transforma el contenedor en `VisualGraph`. @param renderer Objeto encargado de renderizar el `VisualGraph` resultante. */
     template <typename Self, typename Layout, typename Renderer>
     decltype(auto) draw(this Self&& self, Layout&& layout, Renderer&& renderer) {
         auto graph = [&]() {

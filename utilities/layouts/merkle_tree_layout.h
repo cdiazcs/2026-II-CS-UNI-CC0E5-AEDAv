@@ -1,8 +1,4 @@
-/**
- * @file merkle_tree_layout.h
- * @ingroup layouts
- * @brief Layout especializado (`MerkleTreeLayout`) para árboles de Merkle con hojas de datos vinculadas.
- */
+/** @brief Layout especializado (`MerkleTreeLayout`) para árboles de Merkle con hojas de datos vinculadas. @file merkle_tree_layout.h @ingroup layouts */
 
 #ifndef __LAYOUTS_MERKLE_TREE_LAYOUT_H__
 #define __LAYOUTS_MERKLE_TREE_LAYOUT_H__
@@ -19,7 +15,7 @@ enum class MerkleRole { Root, Internal, Leaf, CloneLeaf, Data, CloneData };
 
 /** @brief Formateador por defecto para `MerkleTreeLayout`: abrevia hashes y envuelve datos entre corchetes. */
 struct DefaultMerkleFormatter {
-    size_t hash_len = 8;
+    Size hash_len = 8;
 
     std::string operator()(const std::string& text, MerkleRole role) const {
         if (role == MerkleRole::Data)      return "[" + text + "]";
@@ -28,11 +24,7 @@ struct DefaultMerkleFormatter {
     }
 };
 
-/**
- * @class MerkleTreeLayout
- * @brief Proyecta un `MerkleTree` abreviando hashes y conectando verticalmente cada hoja con su dato original.
- * @tparam Formatter Functor de formateo de nodos; por defecto proyecta texto plano sin colorear.
- */
+/** @brief Proyecta un `MerkleTree` abreviando hashes y conectando verticalmente cada hoja con su dato original. @tparam Formatter Functor de formateo de nodos; por defecto proyecta texto plano sin colorear. @class MerkleTreeLayout */
 template <typename Formatter = DefaultMerkleFormatter>
 class MerkleTreeLayout : public BaseLayout<MerkleTreeLayout<Formatter>, Formatter> {
 public:
@@ -54,7 +46,7 @@ private:
     using Draft = LayoutDraft<MerkleNode>;
 
 public:
-    explicit MerkleTreeLayout(size_t hash_len = 8, TX cell_w = 3, bool is_directed = false)
+    explicit MerkleTreeLayout(Size hash_len = 8, TX cell_w = 3, bool is_directed = false)
         : Base(DefaultMerkleFormatter{hash_len}, is_directed), m_cell_width(cell_w) {}
     explicit MerkleTreeLayout(Formatter f, TX cell_w = 3, bool is_directed = false)
         : Base(std::move(f), is_directed), m_cell_width(cell_w) {}
@@ -81,7 +73,7 @@ MerkleTreeLayout<Formatter>::extract_topology_impl(const MerkleTreeType& tree) c
     if (!root) return draft;
 
     const auto& raw_data = tree.getRawData();
-    size_t num_data = raw_data.size();
+    Size num_data = raw_data.size();
 
     // Calcular la profundidad de las hojas de transacciones
     TX max_tree_depth = 0;
@@ -116,7 +108,7 @@ MerkleTreeLayout<Formatter>::extract_topology_impl(const MerkleTreeType& tree) c
         node.parent_id = parent_id;
 
         draft.nodes.push_back(std::move(node));
-        size_t curr_idx = draft.nodes.size() - 1;
+        Size curr_idx = draft.nodes.size() - 1;
 
         if (node_ptr->m_pChild[0]) {
             draft.nodes[curr_idx].left_id = self(self, node_ptr->m_pChild[0], d + 1, my_id);
@@ -145,7 +137,7 @@ MerkleTreeLayout<Formatter>::extract_topology_impl(const MerkleTreeType& tree) c
 
     // 3. Crear nodos de datos y vincularlos a cada hoja (asignando roles Leaf/CloneLeaf y Data/CloneData)
     std::vector<std::pair<TX, TX>> vertical_edges;
-    for (size_t i = 0; i < leaf_ids.size(); ++i) {
+    for (Size i = 0; i < leaf_ids.size(); ++i) {
         TX leaf_id = leaf_ids[i];
         bool is_clone = (i >= num_data);
         std::string d_text = is_clone ? (num_data > 0 ? raw_data.back().getValue() : "") : raw_data[i].getValue();
@@ -205,7 +197,7 @@ void MerkleTreeLayout<Formatter>::compute_coordinates_impl(Draft& draft) const {
     layout_binary_contours(draft.nodes, 0, m_cell_width, [](auto& nodes, auto& node, TX label_len, SubtreeLayout& res) {
         if (node.data_node_id != -1) {
             if (auto* dnode = find_node(nodes, node.data_node_id)) {
-                TX d_len = static_cast<TX>(visible_length(dnode->label));
+                TX d_len = as<TX>(visible_length(dnode->label));
                 TX center = std::max(label_len, d_len) / 2;
                 node.x = center - label_len / 2;
                 dnode->x = center - d_len / 2;

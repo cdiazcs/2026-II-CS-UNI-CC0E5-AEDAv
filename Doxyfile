@@ -2,10 +2,11 @@ PROJECT_NAME           = "AEDAv"
 OUTPUT_DIRECTORY       = build/docs
 HTML_OUTPUT            = html
 
-INPUT                  = docs/mainpage.md docs/groups.dox containers utilities foreach.h types.h demos.h demos.cpp main.cpp
+INPUT                  = docs/mainpage.md docs/groups.dox containers algorithms geometry utilities visualization foreach.h types.h demos.h demos.cpp main.cpp
 USE_MDFILE_AS_MAINPAGE = docs/mainpage.md
 RECURSIVE              = YES
 FILE_PATTERNS          = *.h *.hpp *.cpp *.md *.dox
+PREDEFINED             = AEDAV_WITH_VTK
 
 EXTRACT_ALL            = YES
 # Documenta la jerarquía de demos de BTree/B*, que vive en un namespace anónimo de demos.cpp
@@ -25,9 +26,8 @@ HTML_FOOTER            = docs/doxygen/footer.html
 HAVE_DOT               = YES
 DOT_IMAGE_FORMAT       = svg
 INTERACTIVE_SVG        = YES
-<!-- UML_LOOK               = YES -->
+# UML_LOOK               = YES
 UML_LIMIT_NUM_FIELDS   = 10
 TEMPLATE_RELATIONS     = YES
 COLLABORATION_GRAPH    = YES
 GROUP_GRAPHS           = YES
-DOT_TRANSPARENT        = YES

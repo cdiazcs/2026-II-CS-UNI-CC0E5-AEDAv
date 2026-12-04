@@ -1,11 +1,8 @@
-/**
- * @file merkle_tree.h
- * @ingroup trees
- * @brief Árbol de Merkle (`BaseMerkleTree` / `MerkleTree`) con separación de dominios y pruebas de auditoría.
- */
+/** @brief Árbol de Merkle (`BaseMerkleTree` / `MerkleTree`) con separación de dominios y pruebas de auditoría. @file merkle_tree.h @ingroup trees */
 
 #ifndef __MERKLETREE_H__
 #define __MERKLETREE_H__
+#include <type_traits>
 
 #include "binary_tree.h"
 #include "../vector.h"
@@ -19,11 +16,7 @@
 #include <stdexcept>
 #include <iostream>
 
-/**
- * @struct MerkleProofStep
- * @brief Representa un paso en la ruta de autenticación (Merkle Proof).
- * @tparam HashType Tipo del resumen hash (por defecto `std::string`).
- */
+/** @brief Representa un paso en la ruta de autenticación (Merkle Proof). @tparam HashType Tipo del resumen hash (por defecto `std::string`). @struct MerkleProofStep */
 template <typename HashType = std::string>
 struct MerkleProofStep {
     HashType sibling_hash;       /**< Hash del nodo hermano necesario para reconstruir el padre. */
@@ -36,18 +29,12 @@ struct MerkleProofStep {
     }
 };
 
-/**
- * @struct DefaultMerkleHasher
- * @brief Hasher por defecto con separación de dominios (RFC 6962).
- *
- * - `"leaf:"` previene ataques de segunda preimagen entre hojas y nodos internos.
- * - `"node:"` combina los hashes de dos nodos hijos.
- */
+/** @brief Hasher por defecto con separación de dominios (RFC 6962). @details <ul><li>`"leaf:"` previene ataques de segunda preimagen entre hojas y nodos internos.</li><li>`"node:"` combina los hashes de dos nodos hijos.</li></ul> @struct DefaultMerkleHasher */
 struct DefaultMerkleHasher {
     /** @brief Calcula el hash hexadecimal de una hoja con prefijo `"leaf:"`. */
     std::string hash_leaf(const std::string& data) const {
         std::hash<std::string> hasher;
-        size_t h = hasher("leaf:" + data);
+        Size h = hasher("leaf:" + data);
         std::stringstream ss;
         ss << std::hex << std::setw(16) << std::setfill('0') << h;
         return ss.str();
@@ -56,7 +43,7 @@ struct DefaultMerkleHasher {
     /** @brief Combina dos hashes hijos con prefijo `"node:"`. */
     std::string hash_nodes(const std::string& left, const std::string& right) const {
         std::hash<std::string> hasher;
-        size_t h = hasher("node:" + left + ":" + right);
+        Size h = hasher("node:" + left + ":" + right);
         std::stringstream ss;
         ss << std::hex << std::setw(16) << std::setfill('0') << h;
         return ss.str();
@@ -81,12 +68,7 @@ class BaseMerkleTree;
 template <typename Traits = MerkleTreeTraits<std::string>>
 using MerkleTree = BaseMerkleTree<Traits, Callable, Applicable, Searchable, Reversible, Printable, Readable, Drawable>;
 
-/**
- * @class BaseMerkleTree
- * @brief Árbol binario de hashes criptográficos que permite verificar integridad y pertenencia en O(log n).
- *
- * @image html merkle_tree_proof.svg "Árbol Merkle y prueba de auditoría"
- */
+/** @brief Árbol binario de hashes criptográficos que permite verificar integridad y pertenencia en O(log n). @image html merkle_tree_proof.svg "Árbol Merkle y prueba de auditoría" @class BaseMerkleTree */
 template <typename Traits, template <typename> typename... Mixins>
 class BaseMerkleTree : public BaseBinaryTree<Traits, Mixins...> {
 public:
@@ -111,6 +93,11 @@ protected:
     LeafNodeContainer m_leaf_nodes;
     Hasher            m_hasher;
 
+private:
+    static constexpr bool nothrow_hasher_assignment =
+        std::is_move_assignable_v<Hasher> ? std::is_nothrow_move_assignable_v<Hasher> :
+        (!std::is_copy_assignable_v<Hasher> || std::is_nothrow_copy_assignable_v<Hasher>);
+
 public:
     BaseMerkleTree() = default;
 
@@ -121,7 +108,10 @@ public:
     }
 
     BaseMerkleTree(const BaseMerkleTree& other) { *this = other; }
-    BaseMerkleTree(BaseMerkleTree&& other) noexcept { *this = std::move(other); }
+    BaseMerkleTree(BaseMerkleTree&& other)
+        noexcept(std::is_nothrow_default_constructible_v<Hasher> && nothrow_hasher_assignment) {
+        *this = std::move(other);
+    }
 
     virtual ~BaseMerkleTree() { clear(); }
 
@@ -129,15 +119,18 @@ public:
         if (this == &other) return *this;
         std::scoped_lock lock(this->m_mutex, other.m_mutex);
         this->clear();
+        if constexpr (std::is_copy_assignable_v<Hasher>) m_hasher = other.m_hasher;
         m_raw_data = other.m_raw_data;
         rebuild();
         return *this;
     }
 
-    BaseMerkleTree& operator=(BaseMerkleTree&& other) noexcept {
+    BaseMerkleTree& operator=(BaseMerkleTree&& other) noexcept(nothrow_hasher_assignment) {
         if (this == &other) return *this;
         std::scoped_lock lock(this->m_mutex, other.m_mutex);
         this->clear();
+        if constexpr (std::is_move_assignable_v<Hasher>) m_hasher = std::move(other.m_hasher);
+        else if constexpr (std::is_copy_assignable_v<Hasher>) m_hasher = other.m_hasher;
         m_raw_data   = std::move(other.m_raw_data);
         m_leaf_nodes = std::move(other.m_leaf_nodes);
         m_pRoot      = std::exchange(other.m_pRoot, nullptr);
@@ -164,7 +157,7 @@ public:
     }
 
     /** @brief Retorna la cantidad de hojas (datos crudos) en el árbol. */
-    size_t size() const {
+    Size size() const {
         std::lock_guard lock(m_mutex);
         return m_raw_data.size();
     }
@@ -190,7 +183,7 @@ public:
         current_level.reserve(m_raw_data.size());
         m_leaf_nodes.reserve(m_raw_data.size());
 
-        for (size_t i = 0; i < m_raw_data.size(); ++i) {
+        for (Size i = 0; i < m_raw_data.size(); ++i) {
             value_type leaf_hash = m_hasher.hash_leaf(m_raw_data[i].getValue());
             NodePtr leaf = new Node(leaf_hash, m_raw_data[i].getRef());
             current_level.push_back(leaf);
@@ -207,10 +200,10 @@ public:
         // 3. Reducción bottom-up por niveles hasta alcanzar la raíz
         while (current_level.size() > 1) {
             LeafNodeContainer next_level;
-            size_t n = current_level.size();
+            Size n = current_level.size();
             next_level.reserve((n + 1) / 2);
 
-            for (size_t i = 0; i < n; i += 2) {
+            for (Size i = 0; i < n; i += 2) {
                 NodePtr left = current_level[i].getValue();
                 NodePtr right = nullptr;
 
@@ -245,7 +238,7 @@ public:
     }
 
     /** @brief Retorna el dato crudo en la posición `index`. */
-    std::string getData(size_t index) const {
+    std::string getData(Size index) const {
         std::lock_guard lock(m_mutex);
         if (index >= m_raw_data.size()) {
             throw std::out_of_range("MerkleTree::getData: indice fuera de rango");
@@ -266,7 +259,7 @@ public:
     }
 
     /** @brief Retorna el hash almacenado en la hoja `index`. */
-    value_type getLeafHash(size_t index) const {
+    value_type getLeafHash(Size index) const {
         std::lock_guard lock(m_mutex);
         if (index >= m_leaf_nodes.size()) {
             throw std::out_of_range("MerkleTree::getLeafHash: indice fuera de rango");
@@ -275,7 +268,7 @@ public:
     }
 
     /** @brief Actualiza el dato crudo en `index` y reconstruye el árbol. */
-    void update(size_t index, const std::string& new_data) {
+    void update(Size index, const std::string& new_data) {
         std::lock_guard lock(m_mutex);
         if (index >= m_raw_data.size()) {
             throw std::out_of_range("MerkleTree::update: indice fuera de rango");
@@ -284,12 +277,8 @@ public:
         rebuild();
     }
 
-    /**
-     * @brief Genera la ruta de auditoría (Merkle Proof) para verificar la hoja `index`.
-     * @param index Índice de la hoja en `m_leaf_nodes`.
-     * @return Vector de `ProofStep` desde la hoja hasta la raíz.
-     */
-    Proof getProof(size_t index) const {
+    /** @brief Genera la ruta de auditoría (Merkle Proof) para verificar la hoja `index`. @param index Índice de la hoja en `m_leaf_nodes`. @return Vector de `ProofStep` desde la hoja hasta la raíz. */
+    Proof getProof(Size index) const {
         std::lock_guard lock(m_mutex);
         Proof proof;
         if (index >= m_leaf_nodes.size()) {
@@ -313,9 +302,7 @@ public:
         return proof;
     }
 
-    /**
-     * @brief Verifica estáticamente si `raw_data` pertenece al árbol con raíz `expected_root`.
-     */
+    /** @brief Verifica estáticamente si `raw_data` pertenece al árbol con raíz `expected_root`. */
     static bool verify(const std::string& raw_data, const Proof& proof, const value_type& expected_root) {
         Hasher hasher;
         value_type curr_hash = hasher.hash_leaf(raw_data);
@@ -331,9 +318,7 @@ public:
         return curr_hash == expected_root;
     }
 
-    /**
-     * @brief Verifica estáticamente una prueba de inclusión a partir del hash de la hoja.
-     */
+    /** @brief Verifica estáticamente una prueba de inclusión a partir del hash de la hoja. */
     static bool verify_hash(const value_type& leaf_hash, const Proof& proof, const value_type& expected_root) {
         Hasher hasher;
         value_type curr_hash = leaf_hash;
@@ -353,7 +338,7 @@ public:
     friend std::ostream& operator<<(std::ostream& os, const BaseMerkleTree& tree) {
         std::lock_guard lock(tree.m_mutex);
         os << "[";
-        for (size_t i = 0; i < tree.m_raw_data.size(); ++i) {
+        for (Size i = 0; i < tree.m_raw_data.size(); ++i) {
             if (i > 0) os << ",";
             os << "(" << std::quoted(tree.m_raw_data[i].getValue()) << "," << tree.m_raw_data[i].getRef() << ")";
         }
@@ -362,37 +347,16 @@ public:
 
     /** @brief Deserializa `[("dato",ref),...]` y reconstruye el árbol de Merkle en una sola pasada. */
     friend std::istream& operator>>(std::istream& is, BaseMerkleTree& tree) {
-        std::lock_guard lock(tree.m_mutex);
-        tree.clear();
-        char ch = 0;
-        if (!(is >> ch) || ch != '[') {
-            is.setstate(std::ios::failbit);
-            return is;
-        }
-        if (is >> ch && ch == ']') {
-            return is;
-        }
-        is.unget();
+        RawDataContainer pending;
+        if (!container_stream_detail::read_node_sequence(is, [&] {
+            typename RawDataContainer::Node node;
+            if (!(is >> node)) return false;
+            pending.push_back(node.getValue(), node.getRef());
+            return true;
+        })) return is;
 
-        while (true) {
-            char open_p = 0, comma = 0, close_p = 0, sep = 0;
-            std::string data;
-            Ref ref = 0;
-            if (!(is >> open_p) || open_p != '(' ||
-                !(is >> std::quoted(data)) ||
-                !(is >> comma) || comma != ',' ||
-                !(is >> ref) ||
-                !(is >> close_p) || close_p != ')') {
-                is.setstate(std::ios::failbit);
-                return is;
-            }
-            tree.m_raw_data.push_back(std::move(data), ref);
-            if (!(is >> sep) || sep == ']') break;
-            if (sep != ',') {
-                is.setstate(std::ios::failbit);
-                return is;
-            }
-        }
+        std::lock_guard lock(tree.m_mutex);
+        tree.m_raw_data = std::move(pending);
         tree.rebuild();
         return is;
     }

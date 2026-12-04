@@ -1,8 +1,4 @@
-/**
- * @file tree_layout.h
- * @ingroup layouts
- * @brief Layout base CRTP (`TreeLayout`) y roles semánticos (`TreeRole`) para árboles binarios.
- */
+/** @brief Layout base CRTP (`TreeLayout`) y roles semánticos (`TreeRole`) para árboles binarios. @file tree_layout.h @ingroup layouts */
 
 #ifndef __LAYOUTS_TREE_LAYOUT_H__
 #define __LAYOUTS_TREE_LAYOUT_H__
@@ -18,11 +14,7 @@ struct SubtreeLayout {
     std::vector<std::pair<TX, TX>> contours; // {min_x, max_x} por nivel de profundidad
 };
 
-/**
- * @brief Calcula coordenadas X de un subárbol binario fusionando contornos dinámicos.
- * @tparam NodeVec Vector de nodos con campos `id`, `left_id`, `right_id`, `x`, `label`.
- * @tparam LeafFn Callback `(NodeVec&, NodeT&, TX label_len, SubtreeLayout&) -> void` para posicionar hojas.
- */
+/** @brief Calcula coordenadas X de un subárbol binario fusionando contornos dinámicos. @tparam NodeVec Vector de nodos con campos `id`, `left_id`, `right_id`, `x`, `label`. @tparam LeafFn Callback `(NodeVec&, NodeT&, TX label_len, SubtreeLayout&) -> void` para posicionar hojas. */
 template <typename NodeVec, typename LeafFn>
 SubtreeLayout layout_binary_contours(NodeVec& nodes, TX node_id, TX cell_width, LeafFn&& on_leaf) {
     SubtreeLayout res;
@@ -31,7 +23,7 @@ SubtreeLayout layout_binary_contours(NodeVec& nodes, TX node_id, TX cell_width, 
     auto* node = find_node(nodes, node_id);
     if (!node) return res;
 
-    TX label_len = static_cast<TX>(visible_length(node->label));
+    TX label_len = as<TX>(visible_length(node->label));
 
     // Caso 1: Hoja
     if (node->left_id == -1 && node->right_id == -1) {
@@ -46,13 +38,13 @@ SubtreeLayout layout_binary_contours(NodeVec& nodes, TX node_id, TX cell_width, 
 
         auto* left_node = find_node(nodes, node->left_id);
         auto* right_node = find_node(nodes, node->right_id);
-        TX left_label_len = static_cast<TX>(visible_length(left_node->label));
+        TX left_label_len = as<TX>(visible_length(left_node->label));
 
         // 1. Separación horizontal según contornos de los subárboles
         TX min_gap = 2;
         TX S = 0;
-        size_t common_depth = std::min(left_res.contours.size(), right_res.contours.size());
-        for (size_t d = 0; d < common_depth; ++d) {
+        Size common_depth = std::min(left_res.contours.size(), right_res.contours.size());
+        for (Size d = 0; d < common_depth; ++d) {
             TX gap_needed = left_res.contours[d].second + min_gap - right_res.contours[d].first;
             if (gap_needed > S) {
                 S = gap_needed;
@@ -81,8 +73,8 @@ SubtreeLayout layout_binary_contours(NodeVec& nodes, TX node_id, TX cell_width, 
         for (TX r_id : right_res.node_ids) res.node_ids.push_back(r_id);
 
         res.contours.push_back({node->x, node->x + label_len});
-        size_t max_d = std::max(left_res.contours.size(), right_res.contours.size());
-        for (size_t d = 0; d < max_d; ++d) {
+        Size max_d = std::max(left_res.contours.size(), right_res.contours.size());
+        for (Size d = 0; d < max_d; ++d) {
             TX min_x = (d < left_res.contours.size()) ? left_res.contours[d].first : (right_res.contours[d].first + S);
             TX max_x = (d < right_res.contours.size()) ? (right_res.contours[d].second + S) : left_res.contours[d].second;
             res.contours.push_back({min_x, max_x});
@@ -94,7 +86,7 @@ SubtreeLayout layout_binary_contours(NodeVec& nodes, TX node_id, TX cell_width, 
     if (node->left_id != -1) {
         SubtreeLayout left_res = layout_binary_contours(nodes, node->left_id, cell_width, on_leaf);
         auto* left_node = find_node(nodes, node->left_id);
-        TX left_label_len = static_cast<TX>(visible_length(left_node->label));
+        TX left_label_len = as<TX>(visible_length(left_node->label));
         node->x = left_node->x + left_label_len + cell_width - 1;
 
         res.node_ids.push_back(node_id);
@@ -126,13 +118,7 @@ SubtreeLayout layout_binary_contours(NodeVec& nodes, TX node_id, TX cell_width, 
     return res;
 }
 
-/**
- * @class TreeLayout
- * @brief Clase base CRTP para layouts de árboles binarios.
- *
- * Implementa `extract_topology()` (Etapa 1) para cualquier árbol binario y delega
- * `compute_coordinates()` (Etapa 3) al tipo derivado `Derived`.
- */
+/** @brief Clase base CRTP para layouts de árboles binarios. @details Implementa `extract_topology()` (Etapa 1) para cualquier árbol binario y delega `compute_coordinates()` (Etapa 3) al tipo derivado `Derived`. @class TreeLayout */
 template <typename Derived, typename Formatter = DefaultNodeFormatter>
 class TreeLayout : public BaseLayout<Derived, Formatter> {
     friend class BaseLayout<Derived, Formatter>;
@@ -162,7 +148,7 @@ protected:
 
     /** @brief Extrae recursivamente la topología del árbol binario y asigna roles semánticos. */
     template <typename NodePtr, typename NodeVec>
-    void extract_nodes(NodePtr node, TX d, TX& max_d, NodeVec& nodes, TX& next_id, TX parent_id = -1, int child_branch = 0) const;
+    void extract_nodes(NodePtr node, TX d, TX& max_d, NodeVec& nodes, TX& next_id, TX parent_id = -1, TX child_branch = 0) const;
 
     /** @brief Implementación de la Etapa 1: extrae topología y aristas del árbol sin formatear etiquetas aún. */
     template <typename Tree>
@@ -175,7 +161,7 @@ protected:
 
 template <typename Derived, typename Formatter>
 template <typename NodePtr, typename NodeVec>
-void TreeLayout<Derived, Formatter>::extract_nodes(NodePtr node, TX d, TX& max_d, NodeVec& nodes, TX& next_id, TX parent_id, int child_branch) const {
+void TreeLayout<Derived, Formatter>::extract_nodes(NodePtr node, TX d, TX& max_d, NodeVec& nodes, TX& next_id, TX parent_id, TX child_branch) const {
     if (!node) return;
     TX my_id = next_id++;
     if (d > max_d) max_d = d;
@@ -196,7 +182,7 @@ void TreeLayout<Derived, Formatter>::extract_nodes(NodePtr node, TX d, TX& max_d
     entry.parent_id = parent_id;
     nodes.push_back(std::move(entry));
 
-    TX current_idx = static_cast<TX>(nodes.size()) - 1;
+    TX current_idx = as<TX>(nodes.size()) - 1;
     if (node->m_pChild[0]) {
         nodes[current_idx].left_id = next_id;
         extract_nodes(node->m_pChild[0], d + 1, max_d, nodes, next_id, my_id, -1);

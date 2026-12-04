@@ -1,8 +1,4 @@
-/**
- * @file circular_double_linked_list.h
- * @ingroup lists
- * @brief Lista circular doblemente enlazada (`BaseCircularDoubleLinkedList` / `CircularDoubleLinkedList`).
- */
+/** @brief Lista circular doblemente enlazada (`BaseCircularDoubleLinkedList` / `CircularDoubleLinkedList`). @file circular_double_linked_list.h @ingroup lists */
 
 #ifndef __CIRCULAR_DOUBLE_LINKEDLIST_H__
 #define __CIRCULAR_DOUBLE_LINKEDLIST_H__
@@ -16,10 +12,7 @@ class BaseCircularDoubleLinkedList;
 template <typename Traits>
 using CircularDoubleLinkedList = BaseCircularDoubleLinkedList<Traits, Callable, Searchable, Applicable, Reversible, Printable, Readable, Drawable>;
 
-/**
- * @class BaseCircularDoubleLinkedList
- * @brief Combina `BaseCircularLinkedList` y `BaseDoubleLinkedList` mediante herencia virtual en diamante.
- */
+/** @brief Combina `BaseCircularLinkedList` y `BaseDoubleLinkedList` mediante herencia virtual en diamante. @class BaseCircularDoubleLinkedList */
 template <typename Traits, template <typename> typename... Mixins>
 class BaseCircularDoubleLinkedList : virtual public BaseCircularLinkedList<Traits, Mixins...>,
                                      virtual public BaseDoubleLinkedList<Traits, Mixins...> {

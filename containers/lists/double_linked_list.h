@@ -1,18 +1,11 @@
-/**
- * @file double_linked_list.h
- * @ingroup lists
- * @brief Lista doblemente enlazada (`BaseDoubleLinkedList` / `DoubleLinkedList`) e iterador inverso.
- */
+/** @brief Lista doblemente enlazada (`BaseDoubleLinkedList` / `DoubleLinkedList`) e iterador inverso. @file double_linked_list.h @ingroup lists */
 
 #ifndef __DOUBLE_LINKEDLIST_H__
 #define __DOUBLE_LINKEDLIST_H__
 #include "linked_list.h"
 #include "../core/mixins.h"
 
-/**
- * @class LinkedListBackwardIterator
- * @brief Iterador inverso para listas doblemente enlazadas (maneja corte de ciclo en listas circulares).
- */
+/** @brief Iterador inverso para listas doblemente enlazadas (maneja corte de ciclo en listas circulares). @class LinkedListBackwardIterator */
 template <typename T>
 class LinkedListBackwardIterator : 
     public GeneralIterator<LinkedListBackwardIterator<T>, LinkedListNode<T>> {
@@ -52,10 +45,7 @@ class BaseDoubleLinkedList;
 template <typename Traits>
 using DoubleLinkedList = BaseDoubleLinkedList<Traits, Callable, Searchable, Applicable, Reversible, Printable, Readable>;
 
-/**
- * @class BaseDoubleLinkedList
- * @brief Lista doblemente enlazada que mantiene punteros `m_pPrev` y soporta recorrido inverso.
- */
+/** @brief Lista doblemente enlazada que mantiene punteros `m_pPrev` y soporta recorrido inverso. @class BaseDoubleLinkedList */
 template <typename Traits, template <typename> typename... Mixins>
 class BaseDoubleLinkedList :
     virtual public BaseLinkedList<Traits, Mixins...> {

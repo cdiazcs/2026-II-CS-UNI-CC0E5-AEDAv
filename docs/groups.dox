@@ -1,64 +1,46 @@
-/**
- * @defgroup core Núcleo, Traits y Mixins
- * @brief Abstracciones base (`IterableCore`, `ContainerCore`, `GeneralContainer`, `BaseView`), iteradores CRTP, nodos y mixins componibles.
- */
+/** @brief Abstracciones base (`IterableCore`, `ContainerCore`, `GeneralContainer`, `BaseView`), iteradores CRTP, nodos y mixins componibles. @defgroup core Núcleo, Traits y Mixins */
 
-/**
- * @defgroup containers Contenedores Lineales y Asociativos
- * @brief Contenedores secuenciales (`BaseVector`), diccionarios (`BaseHashTable`) y listas enlazadas.
- * @{
- */
+/** @brief Contenedores secuenciales (`BaseVector`), diccionarios (`BaseHashTable`) y listas enlazadas. @defgroup containers Contenedores Lineales y Asociativos */
 
-/**
- * @defgroup lists Listas Enlazadas
- * @brief Listas simples, dobles, circulares y circulares dobles.
- */
+/** @addtogroup containers */
+/** @{ */
+
+/** @brief Listas simples, dobles, circulares y circulares dobles. @defgroup lists Listas Enlazadas */
 
 /** @} */
 
-/**
- * @defgroup trees Árboles y Montículos
- * @brief Árboles binarios de búsqueda, recorridos de Euler, AVL, montículos y árboles de Merkle.
- */
+/** @brief Árboles binarios de búsqueda, recorridos de Euler, AVL, montículos, árboles de Merkle y árboles multipágina. @defgroup trees Árboles y Montículos */
 
-/**
- * @defgroup visualization Visualización y Consola
- * @brief Estilos ANSI, lienzo matricial `Canvas2D`, renderizadores y layouts 2D.
- * @{
- */
+/** @addtogroup trees */
+/** @{ */
 
-/**
- * @defgroup layouts Layouts 2D
- * @brief Algoritmos de proyección de estructuras hacia `VisualGraph`.
- */
+/** @brief Árbol B+ con registros solo en hojas enlazadas, validador, layout y formato versionado `BPLUS`. @defgroup bplus Árbol B+ */
+
+/** @brief R-Tree de Guttman con coordenadas enteras (TX), áreas TXX, división cuadrática, validador y rectángulos 2D. @defgroup rtree R-Tree */
 
 /** @} */
 
-/**
- * @defgroup demos Demostraciones y Punto de Entrada
- * @brief Suites de prueba, concurrencia y ejemplos interactivos en `main.cpp` y `demos.cpp`.
- */
+/** @brief Grafos simples ponderados con costos enteros, validador y búsqueda A* con heurísticas intercambiables. @defgroup graphs Grafos y A* */
 
-/**
- * @addtogroup trees
- * @details @ref BaseBTree comparte las operaciones de árboles multipágina.
- * @ref BaseBStarTree especializa la ocupación y el balanceo mediante ganchos virtuales.
- */
+/** @brief Guardado y carga transaccional en archivos mediante los operadores de flujo (`FilePersistence`, B+ y grafos). @defgroup persistence Persistencia */
 
-/**
- * @addtogroup layouts
- * @details @ref BTreeLayout proyecta las páginas de árboles B y B* con roles
- * semánticos, resaltado y conexiones por bus o aristas.
- */
+/** @brief Estilos ANSI, lienzo matricial `Canvas2D`, renderizadores, layouts 2D y visor VTK opcional. @defgroup visualization Visualización y Consola */
 
-/**
- * @addtogroup visualization
- * @details `side_by_side.h` compone dos dibujos de consola por ancho visible.
- */
+/** @addtogroup visualization */
+/** @{ */
 
-/**
- * @addtogroup demos
- * @details `DemoBTree` y `DemoBStarTree` comparten un guion y verifican
- * escenarios con árboles instrumentados. Las demos de comparación y
- * concurrencia muestran el despacho virtual y las inserciones paralelas.
- */
+/** @brief Algoritmos de proyección de estructuras hacia `VisualGraph`. @defgroup layouts Layouts 2D */
+
+/** @} */
+
+/** @brief Suites de prueba, concurrencia y ejemplos interactivos en `main.cpp` y `demos.cpp`. @defgroup demos Demostraciones y Punto de Entrada */
+
+/** @details @ref BaseBTree comparte las operaciones de árboles multipágina; @ref BaseBStarTree especializa ocupación y balanceo (reparto 3→4) mediante ganchos virtuales. @addtogroup trees */
+
+/** @details @ref BTreeLayout proyecta las páginas de árboles B, B* y B+ con roles semánticos, resaltado y conexiones por bus o aristas. @addtogroup layouts */
+
+/** @details `side_by_side.h` compone dos dibujos de consola por ancho visible. @addtogroup visualization */
+
+/** @details `visualization/` proyecta grafos (con ruta A*) y R-Trees a escenas enteras con descripción textual; los adaptadores VTK, detrás de `AEDAV_WITH_VTK`, las dibujan con `make vtk`. @addtogroup visualization */
+
+/** @details `DemoBTree` y `DemoBStarTree` comparten un guion con árboles instrumentados; las demos de comparación y concurrencia muestran el despacho virtual y las inserciones paralelas. @addtogroup demos */

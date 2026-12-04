@@ -1,8 +1,4 @@
-/**
- * @file general_container.h
- * @ingroup core
- * @brief Composición de contenedores y vistas mediante mixins y metaprogramación con conceptos C++20.
- */
+/** @brief Composición de contenedores y vistas mediante mixins y metaprogramación con conceptos C++20. @file general_container.h @ingroup core */
 
 #ifndef __GENERAL_CONTAINER_H__
 #define __GENERAL_CONTAINER_H__
@@ -11,12 +7,7 @@
 #include <functional>
 #include <type_traits>
 
-/**
- * @struct DefaultTraits
- * @brief Rasgos por defecto de ordenamiento y tipo de elemento para un contenedor.
- * @tparam T Tipo de los elementos almacenados.
- * @tparam _Compare Comparador binario (por ejemplo `std::less<T>`).
- */
+/** @brief Rasgos por defecto de ordenamiento y tipo de elemento para un contenedor. @tparam T Tipo de los elementos almacenados. @tparam _Compare Comparador binario (por ejemplo `std::less<T>`). @struct DefaultTraits */
 template <typename T, typename _Compare>
 struct DefaultTraits {
     using value_type    = T;
@@ -31,15 +22,11 @@ using AscendingTraits = DefaultTraits<T, _Compare>;
 template <typename T, typename _Compare = std::greater<T>>
 using DescendingTraits = DefaultTraits<T, _Compare>;
 
-/**
- * @brief Concepto `IsIterableMixin`: verifica que el mixin `M<Traits>` herede de `IterableCore<Traits>`.
- */
+/** @brief Concepto `IsIterableMixin`: verifica que el mixin `M<Traits>` herede de `IterableCore<Traits>`. */
 template <template <typename> typename M, typename Traits>
 concept IsIterableMixin = std::derived_from<M<Traits>, IterableCore<Traits>>;
 
-/**
- * @brief Concepto `IsViewMixin`: verifica que un mixin sea compatible con vistas de solo lectura (no requiere `ContainerCore`).
- */
+/** @brief Concepto `IsViewMixin`: verifica que un mixin sea compatible con vistas de solo lectura (no requiere `ContainerCore`). */
 template <template <typename> typename M, typename Traits>
 concept IsViewMixin =
     IsIterableMixin<M, Traits> &&
@@ -49,12 +36,7 @@ concept IsViewMixin =
 template <template <typename> typename M, typename Traits>
 struct IgnoredMixin {};
 
-/**
- * @typedef FilterViewMixin
- * @brief Selecciona `M<Traits>` si es un mixin de vista o `IgnoredMixin` en caso contrario.
- *
- * @image html mixin_filter.svg "Filtrado estático de mixins para BaseView"
- */
+/** @brief Selecciona `M<Traits>` si es un mixin de vista o `IgnoredMixin` en caso contrario. @image html mixin_filter.svg "Filtrado estático de mixins para BaseView" @typedef FilterViewMixin */
 template <template <typename> typename M, typename Traits>
 using FilterViewMixin = std::conditional_t<
     IsViewMixin<M, Traits>,
@@ -62,10 +44,7 @@ using FilterViewMixin = std::conditional_t<
     IgnoredMixin<M, Traits>
 >;
 
-/**
- * @struct ViewTraits
- * @brief Rasgos mínimos para instanciar una vista `BaseView` sobre un rango de iteradores.
- */
+/** @brief Rasgos mínimos para instanciar una vista `BaseView` sobre un rango de iteradores. @struct ViewTraits */
 template <typename NodeT, typename Iter>
 struct ViewTraits {
     using value_type       = typename NodeT::value_type;
@@ -74,13 +53,7 @@ struct ViewTraits {
     using BackwardIterator = Iter;
 };
 
-/**
- * @class BaseView
- * @brief Vista ligera y thread-safe sobre un rango `[begin, end)` que hereda únicamente los mixins de consulta.
- *
- * @tparam Traits Rasgos de la vista (`ViewTraits`).
- * @tparam Mixins Lista de mixins del contenedor original (filtrados por `FilterViewMixin`).
- */
+/** @brief Vista ligera y thread-safe sobre un rango `[begin, end)` que hereda únicamente los mixins de consulta. @tparam Traits Rasgos de la vista (`ViewTraits`). @tparam Mixins Lista de mixins del contenedor original (filtrados por `FilterViewMixin`). @class BaseView */
 template <typename Traits, template <typename> typename... Mixins>
     requires (IsIterableMixin<Mixins, Traits> && ...)
 class BaseView :
@@ -96,12 +69,7 @@ private:
     ForwardIterator       m_begin;
     ForwardIterator       m_end;
 public:
-    /**
-     * @brief Construye una vista sobre el rango `[b, e)` compartiendo el mutex del contenedor.
-     * @param mtx Referencia al mutex recursivo del contenedor propietario.
-     * @param b Iterador de inicio.
-     * @param e Iterador de fin.
-     */
+    /** @brief Construye una vista sobre el rango `[b, e)` compartiendo el mutex del contenedor. @param mtx Referencia al mutex recursivo del contenedor propietario. @param b Iterador de inicio. @param e Iterador de fin. */
     BaseView(std::recursive_mutex& mtx, ForwardIterator b, ForwardIterator e)
         : m_rMutex(mtx), m_begin(b), m_end(e) {}
 
@@ -110,23 +78,14 @@ public:
     ForwardIterator end()   const override { return m_end;   }
 };
 
-/**
- * @struct ContainerTraits
- * @brief Extiende `BaseTraits` añadiendo la definición de `View` parametrizada por los mixins del contenedor.
- */
+/** @brief Extiende `BaseTraits` añadiendo la definición de `View` parametrizada por los mixins del contenedor. @struct ContainerTraits */
 template <typename BaseTraits, template <typename> typename... Mixins>
 struct ContainerTraits : public BaseTraits {
     template <typename NodeT, typename Iter>
     using View = BaseView<ViewTraits<NodeT, Iter>, Mixins...>;
 };
 
-/**
- * @class GeneralContainer
- * @brief Contenedor genérico compuesto por `ContainerCore` y un conjunto variádico de mixins.
- *
- * @tparam BaseTraits Rasgos base (por ejemplo `BinaryTreeTraits`, `LinkedListTraits`, etc.).
- * @tparam Mixins Mixins de funcionalidad (`Callable`, `Printable`, `Drawable`, etc.).
- */
+/** @brief Contenedor genérico compuesto por `ContainerCore` y un conjunto variádico de mixins. @tparam BaseTraits Rasgos base (por ejemplo `BinaryTreeTraits`, `LinkedListTraits`, etc.). @tparam Mixins Mixins de funcionalidad (`Callable`, `Printable`, `Drawable`, etc.). @class GeneralContainer */
 template <typename BaseTraits, template <typename> typename... Mixins>
     requires (IsIterableMixin<Mixins, ContainerTraits<BaseTraits, Mixins...>> && ...)
 class GeneralContainer :

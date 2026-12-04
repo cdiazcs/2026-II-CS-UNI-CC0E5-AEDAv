@@ -1,8 +1,4 @@
-/**
- * @file avl_tree.h
- * @ingroup trees
- * @brief Árbol binario autobalanceado AVL (`BaseAVLTree` / `AVLTree`).
- */
+/** @brief Árbol binario autobalanceado AVL (`BaseAVLTree` / `AVLTree`). @file avl_tree.h @ingroup trees */
 
 #ifndef __AVLTREE_H__
 #define __AVLTREE_H__
@@ -17,10 +13,7 @@ class BaseAVLTree;
 template <typename Traits>
 using AVLTree = BaseAVLTree<Traits, Callable, Applicable, Searchable, Reversible, Printable, Readable, Drawable>;
 
-/**
- * @class BaseAVLTree
- * @brief Extiende `BaseBinaryTree` manteniendo el factor de equilibrio en `[-1, 1]` tras inserciones y borrados.
- */
+/** @brief Extiende `BaseBinaryTree` manteniendo el factor de equilibrio en `[-1, 1]` tras inserciones y borrados. @class BaseAVLTree */
 template <typename Traits, template <typename> typename... Mixins>
 class BaseAVLTree : public BaseBinaryTree<Traits, Mixins...> {
 public:
@@ -46,10 +39,7 @@ protected:
         return 1 + std::max(getHeight(node->m_pChild[0]), getHeight(node->m_pChild[1]));
     }
 
-    /**
-     * @brief Recorre hacia la raíz actualizando alturas y aplicando rotaciones simples o dobles.
-     * @param node Nodo desde el cual inicia el reequilibrio ascendente.
-     */
+    /** @brief Recorre hacia la raíz actualizando alturas y aplicando rotaciones simples o dobles. @param node Nodo desde el cual inicia el reequilibrio ascendente. */
     void rebalance(NodePtr node) override {
         for(; node; node = node->m_parent) {
             node->m_height = calcHeight(node); // z
@@ -68,14 +58,7 @@ protected:
         }
     }
 
-    /**
-     * @brief Rotación unificada que asciende a `node` por encima de su padre.
-     *
-     * Maneja simétricamente rotaciones a izquierda y derecha determinando el lado `dp`.
-     * @param node Nodo a promover hacia la posición de su padre.
-     *
-     * @image html avl_step_up.svg "Rotaciones para rebalancear AVL mediante rotate_up"
-     */
+    /** @brief Rotación unificada que asciende a `node` por encima de su padre. @details Maneja simétricamente rotaciones a izquierda y derecha determinando el lado `dp`. @param node Nodo a promover hacia la posición de su padre. @image html avl_step_up.svg "Rotaciones para rebalancear AVL mediante rotate_up" */
     void rotate_up(NodePtr node) {
         NodePtr node_p = node->m_parent;
         NodePtr node_g = node_p->m_parent;

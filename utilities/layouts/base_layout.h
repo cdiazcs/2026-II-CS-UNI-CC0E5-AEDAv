@@ -1,8 +1,4 @@
-/**
- * @file base_layout.h
- * @ingroup layouts
- * @brief Clase base `BaseLayout` y formateador por defecto `DefaultNodeFormatter` para proyección 2D.
- */
+/** @brief Clase base `BaseLayout` y formateador por defecto `DefaultNodeFormatter` para proyección 2D. @file base_layout.h @ingroup layouts */
 
 #ifndef __LAYOUTS_BASE_LAYOUT_H__
 #define __LAYOUTS_BASE_LAYOUT_H__
@@ -53,7 +49,7 @@ struct LayoutDraft {
 /** @brief Búsqueda O(1) basada en ID indexado en un vector de nodos, con fallback lineal seguro. */
 template <typename NodeT>
 NodeT* find_node(std::vector<NodeT>& nodes, TX id) {
-    if (id >= 0 && static_cast<size_t>(id) < nodes.size() && nodes[id].id == id) {
+    if (id >= 0 && as<Index>(id) < nodes.size() && nodes[id].id == id) {
         return &nodes[id];
     }
     for (auto& item : nodes) {
@@ -64,7 +60,7 @@ NodeT* find_node(std::vector<NodeT>& nodes, TX id) {
 
 template <typename NodeT>
 const NodeT* find_node(const std::vector<NodeT>& nodes, TX id) {
-    if (id >= 0 && static_cast<size_t>(id) < nodes.size() && nodes[id].id == id) {
+    if (id >= 0 && as<Index>(id) < nodes.size() && nodes[id].id == id) {
         return &nodes[id];
     }
     for (const auto& item : nodes) {
@@ -73,27 +69,12 @@ const NodeT* find_node(const std::vector<NodeT>& nodes, TX id) {
     return nullptr;
 }
 
-/**
- * @class BaseLayout
- * @brief Clase base CRTP que impone el pipeline de 4 etapas para proyección a `VisualGraph`.
- *
- * 1. `extract_topology(container)` (delega en `Derived::extract_topology_impl`)
- * 2. `format_labels(draft)` (`BaseLayout`)
- * 3. `compute_coordinates(draft)` (delega en `Derived::compute_coordinates_impl`)
- * 4. `finalize_graph(draft)` (`BaseLayout`)
- *
- * @tparam Derived Tipo derivado concreto (CRTP).
- * @tparam Formatter Functor o lambda encargada de generar la etiqueta visual de cada nodo.
- *
- * @image html layout_hierarchy.svg "Arquitectura modular de layouts 2D y roles"
- */
+/** @brief Clase base CRTP que impone el pipeline de 4 etapas para proyección a `VisualGraph`. @details <ol><li>`extract_topology(container)` (delega en `Derived::extract_topology_impl`)</li><li>`format_labels(draft)` (`BaseLayout`)</li><li>`compute_coordinates(draft)` (delega en `Derived::compute_coordinates_impl`)</li><li>`finalize_graph(draft)` (`BaseLayout`)</li></ol> @tparam Derived Tipo derivado concreto (CRTP). @tparam Formatter Functor o lambda encargada de generar la etiqueta visual de cada nodo. @image html layout_hierarchy.svg "Arquitectura modular de layouts 2D y roles" @class BaseLayout */
 template <typename Derived, typename Formatter = DefaultNodeFormatter>
 class BaseLayout {
 protected:
     Formatter m_formatter{};
     bool m_directed = false;
-
-    const Derived& derived() const { return static_cast<const Derived&>(*this); }
 
     /** @brief Convierte un valor genérico a `std::string` evitando copias si ya es convertible. */
     template <typename V>
@@ -105,7 +86,7 @@ protected:
 
     /** @brief Etapa 1: extrae topología y aristas del contenedor (delega en `Derived::extract_topology_impl`). */
     template <typename Container>
-    auto extract_topology(const Container& container) const { return derived().extract_topology_impl(container); }
+    auto extract_topology(this const auto& self, const Container& container) { return self.extract_topology_impl(container); }
 
     /** @brief Etapa 2: genera `n.label` para cada nodo del borrador usando `format_node()`. */
     template <typename Draft>
@@ -113,7 +94,7 @@ protected:
 
     /** @brief Etapa 3: calcula las coordenadas 2D de cada nodo (delega en `Derived::compute_coordinates_impl`). */
     template <typename Draft>
-    void compute_coordinates(Draft& draft) const { derived().compute_coordinates_impl(draft); }
+    void compute_coordinates(this const auto& self, Draft& draft) { self.compute_coordinates_impl(draft); }
 
     /** @brief Etapa 4: normaliza coordenadas y construye el `VisualGraph` final. */
     template <typename Draft>
@@ -131,13 +112,11 @@ public:
     const Formatter& getFormatter() const { return m_formatter; }
     void setFormatter(Formatter f) { m_formatter = std::move(f); }
 
-    /** @brief Template Method CRTP que ejecuta las 4 etapas del layout en orden fijo. */
-    template <typename Container>
-    VisualGraph operator()(const Container& container) const;
+    /** @brief Template Method que ejecuta las 4 etapas; `self` es el layout concreto (deducing this). */
+    template <typename Self, typename Container>
+    VisualGraph operator()(this const Self& self, const Container& container);
 
-    /**
-     * @brief Formatea un nodo invocando `m_formatter` con `(node, role)` o `(node)` según su firma.
-     */
+    /** @brief Formatea un nodo invocando `m_formatter` con `(node, role)` o `(node)` según su firma. */
     template <typename Node, typename Role>
     std::string format_node(const Node& node, Role role) const;
 };
@@ -173,7 +152,7 @@ void BaseLayout<Derived, Formatter>::normalize_and_bound(NodeContainer& nodes, T
     TX max_w = 0, max_h = 0;
     for (auto& n : nodes) {
         n.x -= min_x;
-        TX right = n.x + static_cast<TX>(visible_length(n.label));
+        TX right = n.x + as<TX>(visible_length(n.label));
         if (right > max_w) max_w = right;
         if (n.y + 1 > max_h) max_h = n.y + 1;
     }
@@ -209,17 +188,17 @@ VisualGraph BaseLayout<Derived, Formatter>::finalize_graph(Draft& draft) const {
 }
 
 template <typename Derived, typename Formatter>
-template <typename Container>
-VisualGraph BaseLayout<Derived, Formatter>::operator()(const Container& container) const {
-    auto draft = extract_topology(container);
+template <typename Self, typename Container>
+VisualGraph BaseLayout<Derived, Formatter>::operator()(this const Self& self, const Container& container) {
+    auto draft = self.extract_topology(container);
     if (draft.nodes.empty()) {
         VisualGraph empty_graph;
-        empty_graph.directed = m_directed;
+        empty_graph.directed = self.m_directed;
         return empty_graph;
     }
-    format_labels(draft);
-    compute_coordinates(draft);
-    return finalize_graph(draft);
+    self.format_labels(draft);
+    self.compute_coordinates(draft);
+    return self.finalize_graph(draft);
 }
 
 template <typename Derived, typename Formatter>

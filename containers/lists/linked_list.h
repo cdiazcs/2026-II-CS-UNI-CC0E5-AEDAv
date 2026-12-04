@@ -1,8 +1,4 @@
-/**
- * @file linked_list.h
- * @ingroup lists
- * @brief Lista simplemente enlazada (`BaseLinkedList` / `LinkedList`) e iterador hacia adelante.
- */
+/** @brief Lista simplemente enlazada (`BaseLinkedList` / `LinkedList`) e iterador hacia adelante. @file linked_list.h @ingroup lists */
 
 #ifndef __LINKEDLIST_H__
 #define __LINKEDLIST_H__
@@ -11,11 +7,7 @@
 #include "../core/general_node.h"
 #include "../core/mixins.h"
 
-/**
- * @class LinkedListNode
- * @brief Nodo para listas enlazadas simples, dobles y circulares.
- * @tparam T Tipo del valor almacenado en el nodo.
- */
+/** @brief Nodo para listas enlazadas simples, dobles y circulares. @tparam T Tipo del valor almacenado en el nodo. @class LinkedListNode */
 template <typename T>
 class LinkedListNode : public GeneralNode<T> {
     using Node = LinkedListNode<T>;
@@ -28,10 +20,7 @@ public:
     LinkedListNode(const T& value, Ref ref, Node* pNext) : GeneralNode<T>(value, ref), m_pNext(pNext) {}
 };
 
-/**
- * @class LinkedListForwardIterator
- * @brief Iterador hacia adelante para listas enlazadas (maneja corte de ciclo en listas circulares).
- */
+/** @brief Iterador hacia adelante para listas enlazadas (maneja corte de ciclo en listas circulares). @class LinkedListForwardIterator */
 template <typename T>
 class LinkedListForwardIterator : public GeneralIterator<LinkedListForwardIterator<T>, LinkedListNode<T>> {
 public:
@@ -71,13 +60,7 @@ class BaseLinkedList;
 template <typename Traits>
 using LinkedList = BaseLinkedList<Traits, Callable, Searchable, Applicable, Printable, Readable>;
 
-/**
- * @class BaseLinkedList
- * @brief Lista simplemente enlazada genérica y thread-safe con inserción al final y ordenada.
- *
- * @tparam Traits Rasgos de la lista.
- * @tparam Mixins Mixins aplicados al contenedor.
- */
+/** @brief Lista simplemente enlazada genérica y thread-safe con inserción al final y ordenada. @tparam Traits Rasgos de la lista. @tparam Mixins Mixins aplicados al contenedor. @class BaseLinkedList */
 template <typename Traits, template <typename> typename... Mixins>
 class BaseLinkedList : public GeneralContainer<Traits, Mixins...> {
 public:  
@@ -122,11 +105,7 @@ public:
     /** @brief Inserta un nodo al final de la lista en O(1). */
     void push_back(const value_type& value, Ref ref) override;
 
-    /**
-     * @brief Inserta un nodo en la posición ordenada según `Compare`.
-     * @param value Valor del nuevo nodo.
-     * @param ref Referencia asociada.
-     */
+    /** @brief Inserta un nodo en la posición ordenada según `Compare`. @param value Valor del nuevo nodo. @param ref Referencia asociada. */
     void insert(const value_type& value, Ref ref) {
         scoped_lock lock(m_mutex);
         if (m_pTail) m_pTail->m_pNext = nullptr; // Si es circular rompe el ciclo temporalmente

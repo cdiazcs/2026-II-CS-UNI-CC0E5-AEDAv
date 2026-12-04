@@ -1,8 +1,4 @@
-/**
- * @file hash_table.h
- * @ingroup containers
- * @brief Diccionario asociativo (`BaseHashTable` / `HashTable`) respaldado por un `BaseAVLTree`.
- */
+/** @brief Diccionario asociativo (`BaseHashTable` / `HashTable`) respaldado por un `BaseAVLTree`. @file hash_table.h @ingroup containers */
 
 #ifndef __HASHTABLE_H__
 #define __HASHTABLE_H__
@@ -15,13 +11,7 @@
 #include <string>
 #include <type_traits>
 
-/**
- * @class HashEntry
- * @brief Par clave-valor ordenado por clave para almacenamiento en `BaseHashTable`.
- *
- * @tparam _Key Tipo de la clave.
- * @tparam _Value Tipo del valor asociado.
- */
+/** @brief Par clave-valor ordenado por clave para almacenamiento en `BaseHashTable`. @tparam _Key Tipo de la clave. @tparam _Value Tipo del valor asociado. @class HashEntry */
 template <typename _Key, typename _Value>
 class HashEntry {
 public:
@@ -67,15 +57,16 @@ public:
 
     /** @brief Deserializa una entrada con formato `(clave:valor)`. */
     friend std::istream& operator>>(std::istream& is, HashEntry& entry) {
-        Delim open_d, sep, close_d;
-        return is >> open_d >> elem(entry.m_key) >> sep >> elem(entry.m_value) >> close_d;
+        using container_stream_detail::expect;
+        if (expect(is, '(') && (is >> elem(entry.m_key)) &&
+            expect(is, ':') && (is >> elem(entry.m_value))) {
+            expect(is, ')');
+        }
+        return is;
     }
 };
 
-/**
- * @struct HashTableTraits
- * @brief Rasgos de `BaseHashTable` que definen el nodo binario e iteradores InOrder.
- */
+/** @brief Rasgos de `BaseHashTable` que definen el nodo binario e iteradores InOrder. @struct HashTableTraits */
 template <typename _Key, typename _Value>
 struct HashTableTraits : public AscendingTraits<HashEntry<_Key, _Value>>{
     using Key               = _Key;
@@ -93,13 +84,7 @@ class BaseHashTable;
 template <typename Traits>
 using HashTable = BaseHashTable<Traits, Callable, Printable, Readable>;
 
-/**
- * @class BaseHashTable
- * @brief Contenedor asociativo clave-valor respaldado internamente por un árbol AVL (`BaseAVLTree`).
- *
- * @tparam Traits Rasgos de la tabla (`HashTableTraits`).
- * @tparam Mixins Lista de mixins aplicados al contenedor.
- */
+/** @brief Contenedor asociativo clave-valor respaldado internamente por un árbol AVL (`BaseAVLTree`). @tparam Traits Rasgos de la tabla (`HashTableTraits`). @tparam Mixins Lista de mixins aplicados al contenedor. @class BaseHashTable */
 template <typename Traits, template <typename> typename... Mixins>
 class BaseHashTable : public GeneralContainer<Traits, Mixins...> {
 public:
@@ -115,19 +100,29 @@ protected:
     using Parent::m_mutex;
     BaseAVLTree<Traits, Mixins...> m_data; /**< Árbol AVL interno que indexa las entradas por clave. */
 public:
-    /**
-     * @brief Accede o inserta por defecto el valor asociado a `key`.
-     * @param key Clave a buscar o insertar.
-     * @return Referencia mutable al valor asociado.
-     */
+    /** @brief Accede o inserta por defecto el valor asociado a `key`. @param key Clave a buscar o insertar. @return Referencia mutable al valor asociado. */
     Value& operator[](const Key& key);
 
-    /**
-     * @brief Verifica si `key` existe en la tabla.
-     * @param key Clave a consultar.
-     * @return `true` si la clave está presente, `false` en caso contrario.
-     */
+    /** @brief Verifica si `key` existe en la tabla. @param key Clave a consultar. @return `true` si la clave está presente, `false` en caso contrario. */
     bool contains(const Key& key);
+
+    /** @brief Consulta sin insertar. Retener mutex() durante el uso del observador. */
+    const Value* lookup(const Key& key) const {
+        std::lock_guard lock(m_mutex);
+        const auto* node = m_data.findNode(Pair(key));
+        return node ? &node->value().getValue() : nullptr;
+    }
+
+    /** @brief Elimina una entrada y devuelve false si no existe. @note El AVL puede copiar el sucesor sobre el nodo eliminado. */
+    bool erase(const Key& key)
+        requires (std::is_nothrow_copy_constructible_v<Pair> && std::is_nothrow_copy_assignable_v<Pair>)
+    {
+        std::lock_guard lock(m_mutex);
+        auto* node = m_data.findNode(Pair(key));
+        if (!node) return false;
+        m_data.remove(node);
+        return true;
+    }
 
     /** @brief Elimina todas las entradas de la tabla. */
     void clear() override;
@@ -147,10 +142,7 @@ auto BaseHashTable<Traits, Mixins...>::operator[](const Key& key) -> Value& {
 
 template <typename Traits, template <typename> typename... Mixins>
 bool BaseHashTable<Traits, Mixins...>::contains(const Key& key) {
-    std::lock_guard lock(m_mutex);
-    Pair target(key, Value{});
-    Pair* pair_found = m_data.find(target);
-    return pair_found != nullptr;
+    return lookup(key) != nullptr;
 }
 
 template <typename Traits, template <typename> typename... Mixins>

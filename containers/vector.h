@@ -1,8 +1,4 @@
-/**
- * @file vector.h
- * @ingroup containers
- * @brief Implementación de arreglo dinámico genérico (`BaseVector` / `Vector`) con iteradores y mixins.
- */
+/** @brief Implementación de arreglo dinámico genérico (`BaseVector` / `Vector`) con iteradores y mixins. @file vector.h @ingroup containers */
 
 #ifndef __VECTOR_H__
 #define __VECTOR_H__
@@ -14,11 +10,7 @@
 
 using namespace std;
 
-/**
- * @class VectorForwardIterator
- * @brief Iterador hacia adelante para `BaseVector`.
- * @tparam T Tipo de nodo almacenado en el vector (`GeneralNode<...>`).
- */
+/** @brief Iterador hacia adelante para `BaseVector`. @tparam T Tipo de nodo almacenado en el vector (`GeneralNode<...>`). */
 template <typename T>
 class VectorForwardIterator : public GeneralIterator<VectorForwardIterator<T>, T> {
 public:
@@ -31,11 +23,7 @@ public:
     VectorForwardIterator& operator++() { ++Parent::m_ptr; return *this; }
 };
 
-/**
- * @class VectorBackwardIterator
- * @brief Iterador inverso para `BaseVector`.
- * @tparam T Tipo de nodo almacenado en el vector.
- */
+/** @brief Iterador inverso para `BaseVector`. @tparam T Tipo de nodo almacenado en el vector. */
 template <typename T>
 class VectorBackwardIterator : public GeneralIterator<VectorBackwardIterator<T>, T> {
 public:
@@ -48,10 +36,7 @@ public:
     VectorBackwardIterator& operator++() { --Parent::m_ptr; return *this; }
 };
 
-/**
- * @struct VectorTraits
- * @brief Rasgos base de nodo e iteradores para `BaseVector`.
- */
+/** @brief Rasgos base de nodo e iteradores para `BaseVector`. */
 template <typename T>
 struct VectorTraits {
     using Node              = GeneralNode<T>;
@@ -74,13 +59,7 @@ class BaseVector;
 template <typename Traits>
 using Vector = BaseVector<Traits, Callable, Applicable, Searchable, Reversible, Printable, Readable>;
 
-/**
- * @class BaseVector
- * @brief Arreglo dinámico thread-safe basado en `GeneralContainer`.
- *
- * @tparam Traits Estructura de rasgos del vector.
- * @tparam Mixins Lista de mixins aplicados al contenedor.
- */
+/** @brief Arreglo dinámico thread-safe basado en `GeneralContainer`. @tparam Traits Estructura de rasgos del vector. @tparam Mixins Lista de mixins aplicados al contenedor. */
 template <typename Traits, template <typename> typename... Mixins>
 class BaseVector : public GeneralContainer<Traits, Mixins...> {
 public:
@@ -95,19 +74,16 @@ protected:
     using Parent::m_mutex;
 private:
     NodePtr      m_data     = nullptr;   /**< Puntero al arreglo dinámico de nodos. */
-    size_t       m_size     = 0,         /**< Cantidad actual de elementos. */
+    Size       m_size     = 0,         /**< Cantidad actual de elementos. */
                  m_capacity = 0;         /**< Capacidad reservada en memoria. */
 
     /** @brief Redimensiona la capacidad interna del arreglo a `new_cap`. */
-    void resize(size_t new_cap);
+    void resize(Size new_cap);
 
 public:
     BaseVector() {}
 
-    /**
-     * @brief Construye el vector a partir de una lista de pares `(valor, ref)`.
-     * @param values Lista inicializadora de pares `(valor, ref)` para cada `Node`.
-     */
+    /** @brief Construye el vector a partir de una lista de pares `(valor, ref)`. @param values Lista inicializadora de pares `(valor, ref)` para cada `Node`. */
     BaseVector(initializer_list<pair<value_type, Ref>> values) {
         for (const auto &v : values)
             push_back(v.first, v.second);
@@ -127,28 +103,28 @@ public:
     void pop_back();
 
     /** @brief Acceso indexado con verificación de límites (`std::out_of_range`). */
-    Node& operator[](size_t index);
+    Node& operator[](Size index);
     /** @brief Acceso indexado de solo lectura con verificación de límites (`std::out_of_range`). */
-    const Node& operator[](size_t index) const;
+    const Node& operator[](Size index) const;
     /** @brief Acceso indexado con verificación de límites (`std::out_of_range`). */
-    Node& at(size_t index);
+    Node& at(Size index);
     /** @brief Acceso indexado de solo lectura con verificación de límites (`std::out_of_range`). */
-    const Node& at(size_t index) const;
+    const Node& at(Size index) const;
     /** @brief Retorna el último nodo del vector. */
     Node& back();
     /** @brief Retorna el último nodo del vector (solo lectura). */
     const Node& back() const;
 
     /** @brief Reserva capacidad para al menos `new_cap` elementos. */
-    void reserve(size_t new_cap) {
+    void reserve(Size new_cap) {
         std::lock_guard lock(m_mutex);
         resize(new_cap);
     }
 
     /** @brief Retorna la cantidad de elementos almacenados. */
-    size_t size()     const { return m_size; }
+    Size size()     const { return m_size; }
     /** @brief Retorna la capacidad actualmente reservada. */
-    size_t capacity() const { return m_capacity; }
+    Size capacity() const { return m_capacity; }
 
     /** @brief Libera la memoria reservada y reinicia tamaño y capacidad a 0. */
     void clear() override;
@@ -160,10 +136,10 @@ public:
 };
 
 template <typename Traits, template <typename> typename... Mixins>
-void BaseVector<Traits, Mixins...>::resize(size_t new_cap) {
+void BaseVector<Traits, Mixins...>::resize(Size new_cap) {
     if (new_cap <= m_capacity) return;
     NodePtr new_data = new Node[new_cap];
-    for (size_t i = 0; i < m_size; ++i)
+    for (Size i = 0; i < m_size; ++i)
         new_data[i] = m_data[i];
     delete[] m_data;
     m_data = new_data;
@@ -171,13 +147,13 @@ void BaseVector<Traits, Mixins...>::resize(size_t new_cap) {
 }
 
 template <typename Traits, template <typename> typename... Mixins>
-auto BaseVector<Traits, Mixins...>::operator=(const BaseVector& other) -> BaseVector& {
+BaseVector<Traits, Mixins...>& BaseVector<Traits, Mixins...>::operator=(const BaseVector& other) {
     this->copy_from(other);
     return *this;
 }
 
 template <typename Traits, template <typename> typename... Mixins>
-auto BaseVector<Traits, Mixins...>::operator=(BaseVector&& other) noexcept -> BaseVector& {
+BaseVector<Traits, Mixins...>& BaseVector<Traits, Mixins...>::operator=(BaseVector&& other) noexcept {
     this->move_from(other, [&]{
         m_data     = std::exchange(other.m_data, nullptr);
         m_size     = std::exchange(other.m_size, 0);
@@ -190,7 +166,7 @@ template <typename Traits, template <typename> typename... Mixins>
 void BaseVector<Traits, Mixins...>::push_back(const value_type& value, Ref ref) {
     std::lock_guard lock(m_mutex);
     if (m_size == m_capacity) {
-        size_t new_cap = (m_capacity == 0) ? 10 : m_capacity * 2;
+        Size new_cap = (m_capacity == 0) ? 10 : m_capacity * 2;
         resize(new_cap);
     }
     m_data[m_size] = Node(value, ref);
@@ -204,37 +180,37 @@ void BaseVector<Traits, Mixins...>::pop_back() {
 }
 
 template <typename Traits, template <typename> typename... Mixins>
-auto BaseVector<Traits, Mixins...>::operator[](size_t index) -> Node& {
+typename BaseVector<Traits, Mixins...>::Node& BaseVector<Traits, Mixins...>::operator[](Size index) {
     if (index >= m_size) throw std::out_of_range("Indice fuera de rango");
     return m_data[index];
 }
 
 template <typename Traits, template <typename> typename... Mixins>
-auto BaseVector<Traits, Mixins...>::operator[](size_t index) const -> const Node& {
+const typename BaseVector<Traits, Mixins...>::Node& BaseVector<Traits, Mixins...>::operator[](Size index) const {
     if (index >= m_size) throw std::out_of_range("Indice fuera de rango");
     return m_data[index];
 }
 
 template <typename Traits, template <typename> typename... Mixins>
-auto BaseVector<Traits, Mixins...>::at(size_t index) -> Node& {
+typename BaseVector<Traits, Mixins...>::Node& BaseVector<Traits, Mixins...>::at(Size index) {
     if (index >= m_size) throw std::out_of_range("Indice fuera de rango");
     return m_data[index];
 }
 
 template <typename Traits, template <typename> typename... Mixins>
-auto BaseVector<Traits, Mixins...>::at(size_t index) const -> const Node& {
+const typename BaseVector<Traits, Mixins...>::Node& BaseVector<Traits, Mixins...>::at(Size index) const {
     if (index >= m_size) throw std::out_of_range("Indice fuera de rango");
     return m_data[index];
 }
 
 template <typename Traits, template <typename> typename... Mixins>
-auto BaseVector<Traits, Mixins...>::back() -> Node& {
+typename BaseVector<Traits, Mixins...>::Node& BaseVector<Traits, Mixins...>::back() {
     if (m_size == 0) throw std::out_of_range("Vector vacio");
     return m_data[m_size - 1];
 }
 
 template <typename Traits, template <typename> typename... Mixins>
-auto BaseVector<Traits, Mixins...>::back() const -> const Node& {
+const typename BaseVector<Traits, Mixins...>::Node& BaseVector<Traits, Mixins...>::back() const {
     if (m_size == 0) throw std::out_of_range("Vector vacio");
     return m_data[m_size - 1];
 }

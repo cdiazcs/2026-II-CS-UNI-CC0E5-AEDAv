@@ -1,19 +1,11 @@
-/**
- * @file horizontal_tree_layout.h
- * @ingroup layouts
- * @brief Layout horizontal compacto de árbol binario (`HorizontalTreeLayout`) de izquierda a derecha.
- */
+/** @brief Layout horizontal compacto de árbol binario (`HorizontalTreeLayout`) de izquierda a derecha. @file horizontal_tree_layout.h @ingroup layouts */
 
 #ifndef __LAYOUTS_HORIZONTAL_TREE_LAYOUT_H__
 #define __LAYOUTS_HORIZONTAL_TREE_LAYOUT_H__
 
 #include "tree_layout.h"
 
-/**
- * @class HorizontalTreeLayout
- * @brief Proyecta un árbol binario de izquierda a derecha asignando filas In-Order y centrando padres.
- * @tparam Formatter Functor de formateo de nodos.
- */
+/** @brief Proyecta un árbol binario de izquierda a derecha asignando filas In-Order y centrando padres. @tparam Formatter Functor de formateo de nodos. @class HorizontalTreeLayout */
 template <typename Formatter = DefaultNodeFormatter>
 class HorizontalTreeLayout : public TreeLayout<HorizontalTreeLayout<Formatter>, Formatter> {
     friend class BaseLayout<HorizontalTreeLayout<Formatter>, Formatter>;
@@ -83,7 +75,7 @@ void HorizontalTreeLayout<Formatter>::compute_coordinates_impl(Draft& draft) con
                         auto* c = find_node(nodes, child_id);
                         if (c) {
                             TX dy = std::abs(c->y - p.y);
-                            TX span = static_cast<TX>(visible_length(p.label)) + dy + (this->m_directed ? 2 : 1);
+                            TX span = as<TX>(visible_length(p.label)) + dy + (this->m_directed ? 2 : 1);
                             if (span > max_span) max_span = span;
                         }
                     }

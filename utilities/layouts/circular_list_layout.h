@@ -1,26 +1,18 @@
-/**
- * @file circular_list_layout.h
- * @ingroup layouts
- * @brief Layout elíptico CRTP para listas circulares (`CircularListLayout`) y roles `CircularListRole`.
- */
+/** @brief Layout elíptico CRTP para listas circulares (`CircularListLayout`) y roles `CircularListRole`. @file circular_list_layout.h @ingroup layouts */
 
 #ifndef __LAYOUTS_CIRCULAR_LIST_LAYOUT_H__
 #define __LAYOUTS_CIRCULAR_LIST_LAYOUT_H__
 
-#include <cmath>
 #include <vector>
 #include <algorithm>
 #include <type_traits>
 #include "base_layout.h"
+#include "../../geometry/fixed_trig.h"
 
 /** @brief Roles semánticos para nodos de listas circulares (`Head`, `Tail`, `Node`). */
 enum class CircularListRole { Head, Tail, Node };
 
-/**
- * @class CircularListLayout
- * @brief Dispone los nodos de una lista circular formando un contorno elíptico cerrado.
- * @tparam Formatter Functor de formateo de nodos.
- */
+/** @brief Dispone los nodos de una lista circular formando un contorno elíptico cerrado. @tparam Formatter Functor de formateo de nodos. */
 template <typename Formatter = DefaultNodeFormatter>
 class CircularListLayout : public BaseLayout<CircularListLayout<Formatter>, Formatter> {
     friend class BaseLayout<CircularListLayout<Formatter>, Formatter>;
@@ -43,6 +35,11 @@ protected:
     /** @brief Implementación de la Etapa 3: calcula las coordenadas 2D de la elipse usando las etiquetas ya formateadas. */
     template <typename Draft>
     void compute_coordinates_impl(Draft& draft) const;
+
+    static constexpr TXX Scale = fixed_trig::Scale; // Escala de punto fijo para seno y coseno.
+
+    /** @brief Seno de pi*p/q (|p| <= q) escalado por Scale, aproximación de Bhaskara I (error < 0.2%). */
+    static TXX scaled_sin(TXX p, TXX q) { return fixed_trig::sine(p, q); }
 };
 
 // ============================================================================
@@ -57,7 +54,7 @@ auto CircularListLayout<Formatter>::extract_topology_impl(const Container& conta
     using Draft = LayoutDraft<NodeT>;
 
     Draft draft;
-    size_t total = 0;
+    Size total = 0;
     if constexpr (requires { container.size(); }) {
         total = container.size();
     }
@@ -65,7 +62,7 @@ auto CircularListLayout<Formatter>::extract_topology_impl(const Container& conta
     TX idx = 0;
     for (const auto& item : container) {
         CircularListRole role = (idx == 0) ? CircularListRole::Head
-                              : ((total > 0 && static_cast<size_t>(idx) == total - 1) ? CircularListRole::Tail : CircularListRole::Node);
+                              : ((total > 0 && as<Size>(idx) == total - 1) ? CircularListRole::Tail : CircularListRole::Node);
         NodeT entry;
         entry.id = idx++;
         entry.payload = &item;
@@ -73,55 +70,53 @@ auto CircularListLayout<Formatter>::extract_topology_impl(const Container& conta
         draft.nodes.push_back(std::move(entry));
     }
 
-    size_t N = draft.nodes.size();
+    Size N = draft.nodes.size();
     if (N >= 2) {
-        for (size_t i = 0; i < N; ++i) {
-            draft.edges.push_back(VisualEdge{static_cast<TX>(i), static_cast<TX>((i + 1) % N)});
+        for (Size i = 0; i < N; ++i) {
+            draft.edges.push_back(VisualEdge{as<TX>(i), as<TX>((i + 1) % N)});
         }
     }
     return draft;
 }
 
+// Elipse en enteros: seno de Bhaskara y redondeo entero; puede mover un nodo 1 celda frente a la versión double.
 template <typename Formatter>
 template <typename Draft>
 void CircularListLayout<Formatter>::compute_coordinates_impl(Draft& draft) const {
     auto& nodes = draft.nodes;
-    size_t N = nodes.size();
+    TXX N = as<TXX>(nodes.size());
     if (N <= 1) return;
 
     if (N == 2) {
         nodes[0].x = 0;
         nodes[0].y = 0;
-        nodes[1].x = static_cast<TX>(visible_length(nodes[0].label)) + 3;
+        nodes[1].x = as<TX>(visible_length(nodes[0].label)) + 3;
         nodes[1].y = 0;
         return;
     }
 
     TX max_label_len = 1;
     for (const auto& n : nodes) {
-        max_label_len = std::max(max_label_len, static_cast<TX>(visible_length(n.label)));
+        max_label_len = std::max(max_label_len, as<TX>(visible_length(n.label)));
     }
 
-    double ang_step = 2.0 * M_PI / static_cast<double>(N);
-    double sin_step = std::sin(ang_step);
-    TX min_step_x = max_label_len + 2;
+    TXX sin_step = std::max<TXX>(scaled_sin(2, N), Scale / 20);
+    TXX min_step_x = max_label_len + 2;
+    TXX Rx = std::max<TXX>(N * 8 / 10, (min_step_x * Scale + sin_step - 1) / sin_step);
+    TXX Ry = std::max<TXX>(N * 35 / 100, 2);
 
-    TX Rx = static_cast<TX>(std::max<double>(static_cast<double>(N) * 0.8, std::ceil(min_step_x / std::max(sin_step, 0.05))));
-    TX Ry = static_cast<TX>(std::max<double>(static_cast<double>(N) * 0.35, 2.0));
+    TXX K = N / 2;
+    for (TXX k = 0; k <= K; ++k) {
+        TXX offset_x = (Rx * scaled_sin(2 * k, N) + Scale / 2) / Scale;
+        TXX pos_y = (Ry * (Scale - scaled_sin(N - 4 * k, 2 * N)) + Scale / 2) / Scale;
 
-    size_t K = N / 2;
-    for (size_t k = 0; k <= K; ++k) {
-        double angle = static_cast<double>(k) * ang_step;
-        TX offset_x = static_cast<TX>(std::round(Rx * std::sin(angle)));
-        TX pos_y = static_cast<TX>(std::round(Ry * (1.0 - std::cos(angle))));
-
-        nodes[k].x = Rx + offset_x;
-        nodes[k].y = pos_y;
+        nodes[k].x = as<TX>(Rx + offset_x);
+        nodes[k].y = as<TX>(pos_y);
 
         if (k > 0 && k < N - k) {
-            size_t left_idx = N - k;
-            nodes[left_idx].x = Rx - offset_x;
-            nodes[left_idx].y = pos_y;
+            Index left_idx = as<Index>(N - k);
+            nodes[left_idx].x = as<TX>(Rx - offset_x);
+            nodes[left_idx].y = as<TX>(pos_y);
         }
     }
 }

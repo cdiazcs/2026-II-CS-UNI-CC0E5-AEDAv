@@ -1,8 +1,4 @@
-/**
- * @file binary_tree.h
- * @ingroup trees
- * @brief Árbol binario de búsqueda (`BaseBinaryTree` / `BinaryTree`) e iterador unificado por recorrido de Euler.
- */
+/** @brief Árbol binario de búsqueda (`BaseBinaryTree` / `BinaryTree`) e iterador unificado por recorrido de Euler. @file binary_tree.h @ingroup trees */
 
 #ifndef __BINARYTREE_H__
 #define __BINARYTREE_H__
@@ -15,11 +11,7 @@
 #include "../../utilities/render.h"
 #include <iostream>
 
-/**
- * @class BinaryTreeNode
- * @brief Nodo de árbol binario con punteros a hijos izquierdo/derecho, padre y altura.
- * @tparam T Tipo del valor almacenado.
- */
+/** @brief Nodo de árbol binario con punteros a hijos izquierdo/derecho, padre y altura. @tparam T Tipo del valor almacenado. */
 template <typename T>
 class BinaryTreeNode : public GeneralNode<T> {
 public:
@@ -35,24 +27,14 @@ public:
 };
 
 namespace detail {
-    /**
-     * @enum Phase
-     * @brief Máscara de bits para las fases del recorrido de Euler.
-     *
-     * @image html euler_bitmask.svg "Puente entre fases y máscara binaria"
-     */
+    /** @brief Máscara de bits para las fases del recorrido de Euler. @image html euler_bitmask.svg "Puente entre fases y máscara binaria" */
     enum Phase : TX {
         Pre  = 0b100, /**< Visita al descender por primera vez al nodo. */
         In   = 0b010, /**< Visita entre el subárbol izquierdo y el derecho. */
         Post = 0b001  /**< Visita al ascender tras procesar ambos subárboles. */
     };
 
-    /**
-     * @enum Order
-     * @brief Combinaciones puras e híbridas de órdenes de recorrido (7 órdenes × 2 direcciones = 14 recorridos).
-     *
-     * @image html euler_venn.svg "Diagrama de Venn de los 14 recorridos posibles"
-     */
+    /** @brief Combinaciones puras e híbridas de órdenes de recorrido (7 órdenes × 2 direcciones = 14 recorridos). @image html euler_venn.svg "Diagrama de Venn de los 14 recorridos posibles" */
     enum Order : TX {
     // Puros
         PreOrder        = Phase::Pre,
@@ -69,16 +51,7 @@ namespace detail {
 using detail::Phase;
 using detail::Order;
 
-/**
- * @class BinaryTreeIterator
- * @brief Iterador unificado mediante máquina de estados sobre el contorno de Euler.
- *
- * @tparam T Tipo de dato del nodo.
- * @tparam Ord Máscara `Order` que selecciona las fases emitidas.
- * @tparam Dir Dirección del recorrido (`Direction::Asc` o `Direction::Desc`).
- *
- * @image html euler_contour.svg "Contorno del recorrido de Euler sobre el árbol binario"
- */
+/** @brief Iterador unificado mediante máquina de estados sobre el contorno de Euler. @tparam T Tipo de dato del nodo. @tparam Ord Máscara `Order` que selecciona las fases emitidas. @tparam Dir Dirección del recorrido (`Direction::Asc` o `Direction::Desc`). @image html euler_contour.svg "Contorno del recorrido de Euler sobre el árbol binario" */
 template <typename T, Order Ord, Direction Dir>
 class BinaryTreeIterator : public GeneralIterator<BinaryTreeIterator<T, Ord, Dir>, BinaryTreeNode<T>> {
 public:
@@ -111,11 +84,7 @@ public:
         return a.m_ptr != b.m_ptr || a.m_phase != b.m_phase;
     }
 
-    /**
-     * @brief Avanza la máquina de estados del recorrido de Euler hasta la próxima fase activa en `Ord`.
-     *
-     * @image html euler_state_machine.svg "Máquina de estados del recorrido de Euler"
-     */
+    /** @brief Avanza la máquina de estados del recorrido de Euler hasta la próxima fase activa en `Ord`. @image html euler_state_machine.svg "Máquina de estados del recorrido de Euler" */
     void step_until_phase();
 };
 
@@ -173,13 +142,7 @@ class BaseBinaryTree;
 template <typename Traits>
 using BinaryTree = BaseBinaryTree<Traits, Callable, Applicable, Searchable, Reversible, Printable, Readable, Drawable>;
 
-/**
- * @class BaseBinaryTree
- * @brief Árbol binario de búsqueda genérico y thread-safe con soporte para vistas de Euler.
- *
- * @tparam Traits Rasgos del árbol (`BinaryTreeAscTraits` o `BinaryTreeDescTraits`).
- * @tparam Mixins Mixins aplicados al contenedor.
- */
+/** @brief Árbol binario de búsqueda genérico y thread-safe con soporte para vistas de Euler. @tparam Traits Rasgos del árbol (`BinaryTreeAscTraits` o `BinaryTreeDescTraits`). @tparam Mixins Mixins aplicados al contenedor. */
 template <typename Traits, template <typename> typename... Mixins>
 class BaseBinaryTree : public GeneralContainer<Traits, Mixins...> {
 public:
@@ -220,29 +183,25 @@ public:
     /** @brief Inserta un elemento delegando a `insert()`. */
     void push_back(const value_type& value, Ref ref) override { insert(value, ref); }
 
-    /**
-     * @brief Busca un valor en el árbol según `Compare`.
-     * @param value Valor a buscar.
-     * @return Puntero mutable al valor encontrado, o `nullptr` si no existe.
-     */
+    /** @brief Busca un valor en el árbol según `Compare`. @param value Valor a buscar. @return Puntero mutable al valor encontrado, o `nullptr` si no existe. */
     value_type* find(const value_type& value) {
+        auto* node = findNode(value);
+        return node ? &node->value() : nullptr;
+    }
+
+    /** @brief Observador prestado; el llamador conserva el bloqueo durante su uso. */
+    NodePtr findNode(const value_type& value) const {
         NodePtr node = m_pRoot;
         while (node) {
-            auto branch = Compare()(node->getValue(), value);
-            if (!branch && !Compare()(value, node->getValue())) {
-                return &(node->value());
-            }
-            node = node->m_pChild[1-branch];
+            const auto& current = node->value();
+            const auto branch = Compare()(current, value);
+            if (!branch && !Compare()(value, current)) return node;
+            node = node->m_pChild[1 - branch];
         }
         return nullptr;
     }
 
-    /**
-     * @brief Busca un valor equivalente en el árbol o lo inserta si no existe, en un solo recorrido.
-     * @param value Valor a buscar o insertar.
-     * @param ref Referencia asociada en caso de inserción (por defecto `0`).
-     * @return Puntero mutable al valor existente o recién insertado.
-     */
+    /** @brief Busca un valor equivalente en el árbol o lo inserta si no existe, en un solo recorrido. @param value Valor a buscar o insertar. @param ref Referencia asociada en caso de inserción (por defecto `0`). @return Puntero mutable al valor existente o recién insertado. */
     value_type* find_or_insert(const value_type& value, Ref ref = 0) {
         std::lock_guard lock(this->m_mutex);
         NodePtr* curr = &m_pRoot;
@@ -271,12 +230,7 @@ public:
     BackwardIterator rbegin() const { return BackwardIterator(m_pRoot); }
     BackwardIterator rend()   const { return BackwardIterator(nullptr); }
 
-    /**
-     * @brief Genera una vista de solo lectura con cualquier combinación de orden y dirección de Euler.
-     * @tparam Ord Orden de recorrido (`Order::PreOrder`, `Order::InOrder`, híbridos, etc.).
-     * @tparam Dir Dirección (`Direction::Asc` o `Direction::Desc`).
-     * @return `BaseView` sincronizada con el mutex del árbol.
-     */
+    /** @brief Genera una vista de solo lectura con cualquier combinación de orden y dirección de Euler. @tparam Ord Orden de recorrido (`Order::PreOrder`, `Order::InOrder`, híbridos, etc.). @tparam Dir Dirección (`Direction::Asc` o `Direction::Desc`). @return `BaseView` sincronizada con el mutex del árbol. */
     template <Order Ord, Direction Dir = Direction::Asc>
     auto traverse() const {
         std::lock_guard lock(this->mutex());
@@ -373,13 +327,13 @@ void BaseBinaryTree<Traits, Mixins...>::clear_recursive(NodePtr node) {
 }
 
 template <typename Traits, template <typename> typename... Mixins>
-auto BaseBinaryTree<Traits, Mixins...>::operator=(const BaseBinaryTree& another) -> BaseBinaryTree& {
+BaseBinaryTree<Traits, Mixins...>& BaseBinaryTree<Traits, Mixins...>::operator=(const BaseBinaryTree& another) {
     this->copy_from(another);
     return *this;
 }
 
 template <typename Traits, template <typename> typename... Mixins>
-auto BaseBinaryTree<Traits, Mixins...>::operator=(BaseBinaryTree&& another) noexcept -> BaseBinaryTree& {
+BaseBinaryTree<Traits, Mixins...>& BaseBinaryTree<Traits, Mixins...>::operator=(BaseBinaryTree&& another) noexcept {
     this->move_from(another, [&]{ m_pRoot = std::exchange(another.m_pRoot, nullptr); });
     return *this;
 }

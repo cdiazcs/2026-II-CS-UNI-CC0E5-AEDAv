@@ -6,15 +6,33 @@ PR_OUT     := tmp/pr_comment.md
 PR_SCRIPT  := scripts/gen_pr_comment.sh
 DOCS_PORT  ?= 8000
 
-.PHONY: all run pr docs clean
+.PHONY: all run demos pr docs clean check vtk vtk-test
 
 all: clean $(TARGET) run
 
-$(TARGET): $(SRCS)
+$(TARGET): $(SRCS) demos.h
 	$(CXX) $(CXXFLAGS) $(SRCS) -o $(TARGET)
 
 run: $(TARGET)
 	./$(TARGET)
+
+# Demos adicionales (B+, grafos, A*, R-Tree y VTK) registradas con bandera; ./main --help las lista.
+demos: $(TARGET)
+	./$(TARGET) --demos
+
+# Reglas del proyecto: sin static_cast, sin final y sin primitivos directos.
+check:
+	@bash scripts/check_rules.sh
+
+# Visor VTK opcional (visualization/CMakeLists.txt). VTK_DIR apunta a un SDK de VTK 9.5 fuera del sistema.
+VTK_BUILD ?= build/vtk
+VTK_DIR   ?=
+vtk:
+	cmake -S visualization -B $(VTK_BUILD) $(if $(VTK_DIR),-DVTK_DIR=$(VTK_DIR))
+	cmake --build $(VTK_BUILD) -j$(TEST_JOBS)
+
+vtk-test: vtk
+	ctest --test-dir $(VTK_BUILD) --output-on-failure
 
 pr:
 	@bash $(PR_SCRIPT) README.md $(PR_OUT)
@@ -33,7 +51,7 @@ TEST_BIN   := build/tests
 TEST_SRCS  := $(wildcard $(TEST_DIR)/*.cpp)
 TEST_FLAGS := $(CXXFLAGS) -Wall -Wextra -g -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer
 # Concurrencia: binario aparte con ThreadSanitizer (incompatible con ASan); falla si TSan reporta algo.
-TSAN_SRCS  := $(TEST_DIR)/btree_concurrency_test.cpp
+TSAN_SRCS  := $(addprefix $(TEST_DIR)/,btree_concurrency_test.cpp bplus_concurrency_test.cpp graph_concurrency_test.cpp astar_concurrency_test.cpp file_persistence_test.cpp)
 TSAN_FLAGS := $(CXXFLAGS) -Wall -Wextra -g -O1 -fsanitize=thread -fno-omit-frame-pointer
 
 # Cada caso (compilar + ejecutar) es un objetivo propio y `make test` los corre en paralelo

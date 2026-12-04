@@ -1,8 +1,4 @@
-/**
- * @file render.h
- * @ingroup visualization
- * @brief Subsistema de rasterizado 2D en consola (`gotoxy`, `ConsoleGraphRenderer`) para `VisualGraph`.
- */
+/** @brief Subsistema de rasterizado 2D en consola (`gotoxy`, `ConsoleGraphRenderer`) para `VisualGraph`. @file render.h @ingroup visualization */
 
 #ifndef __RENDER_H__
 #define __RENDER_H__
@@ -18,12 +14,7 @@
 #include "layouts/visual_graph.h"
 
 
-/**
- * @class GraphRenderer
- * @brief Interfaz abstracta para renderizadores de `VisualGraph`.
- *
- * @image html render_pipeline.svg "Pipeline de renderizado ASCII: Contenedor -> Layout -> VisualGraph -> ConsoleGraphRenderer"
- */
+/** @brief Interfaz abstracta para renderizadores de `VisualGraph`. @image html render_pipeline.svg "Pipeline de renderizado ASCII: Contenedor -> Layout -> VisualGraph -> ConsoleGraphRenderer" @class GraphRenderer */
 class GraphRenderer {
 public:
     virtual ~GraphRenderer() = default;
@@ -55,10 +46,7 @@ enum class ConsoleLineStyle {
     Ascii          /**< ASCII clásico (`-`, `/`, `\`, `>`). */
 };
 
-/**
- * @class ConsoleGraphRenderer
- * @brief Renderizador concreto que dibuja un `VisualGraph` directamente en consola usando `gotoxy`.
- */
+/** @brief Renderizador concreto que dibuja un `VisualGraph` directamente en consola usando `gotoxy`. @class ConsoleGraphRenderer */
 class ConsoleGraphRenderer : public GraphRenderer {
     std::ostream& m_os;
     ConsoleLineStyle m_style;
@@ -184,6 +172,7 @@ public:
             std::vector<VisualNode> neighbors;
             for (const auto& item_e : graph.edges) {
                 const auto& edge = item_e.getValue();
+                if (edge.role != VisualEdgeRole::Structural) continue;
                 TX other_id = (edge.from_id == node_id) ? edge.to_id :
                               (edge.to_id == node_id)   ? edge.from_id : -1;
                 if (other_id != -1) {
@@ -208,6 +197,16 @@ public:
             const auto* to_node   = find_node(edge.to_id);
             if (!from_node || !to_node) continue;
 
+            if (edge.role == VisualEdgeRole::LeafLink) {
+                const TX fromWidth = visible_length(from_node->label);
+                const TX toWidth = visible_length(to_node->label);
+                auto linkGlyphs = glyphs;
+                linkGlyphs.h_dash = m_style == ConsoleLineStyle::Ascii ? "=" : "═";
+                draw_edge(from_node->x, from_node->y, fromWidth,
+                          to_node->x, to_node->y, toWidth, true, linkGlyphs);
+                continue;
+            }
+
             auto from_nbrs = get_neighbors(from_node->id);
             auto to_nbrs   = get_neighbors(to_node->id);
 
@@ -217,10 +216,10 @@ public:
             } else if (is_valley(*to_node, to_nbrs)) {
                 horizontal_at_from = false;
             } else {
-                int outgoing_right = 0;
+                TX outgoing_right = 0;
                 for (const auto& item_other_e : graph.edges) {
                     const auto& other_e = item_other_e.getValue();
-                    if (other_e.from_id == from_node->id) {
+                    if (other_e.role == VisualEdgeRole::Structural && other_e.from_id == from_node->id) {
                         if (const auto* cand = find_node(other_e.to_id)) {
                             if (cand->x > from_node->x && cand->y != from_node->y) outgoing_right++;
                         }
@@ -230,8 +229,8 @@ public:
             }
 
             draw_edge(
-                from_node->x, from_node->y, static_cast<TX>(visible_length(from_node->label)),
-                to_node->x, to_node->y, static_cast<TX>(visible_length(to_node->label)),
+                from_node->x, from_node->y, as<TX>(visible_length(from_node->label)),
+                to_node->x, to_node->y, as<TX>(visible_length(to_node->label)),
                 horizontal_at_from, glyphs, graph.directed
             );
         }

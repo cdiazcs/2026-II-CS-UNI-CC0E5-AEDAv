@@ -1,8 +1,4 @@
-/**
- * @file bstar_tree.h
- * @ingroup trees
- * @brief Árbol B*: redistribución entre hermanos y raíz con mayor capacidad.
- */
+/** @brief Árbol B*: redistribución entre hermanos y raíz con mayor capacidad. @file bstar_tree.h @ingroup trees */
 
 #ifndef __BSTAR_TREE_H__
 #define __BSTAR_TREE_H__
@@ -16,12 +12,7 @@ class BaseBStarTree;
 template <typename Traits>
 using BStarTree = BaseBStarTree<Traits, Callable, Applicable, Searchable, Reversible, Printable, Readable, Drawable>;
 
-/**
- * @class BaseBStarTree
- * @ingroup trees
- * @brief Árbol B* sobre `BaseBTree` (redefine capacidad, mínimo y balanceo).
- *
- */
+/** @brief Árbol B* sobre `BaseBTree` (redefine capacidad, mínimo y balanceo). @ingroup trees */
 template <typename Traits, template <typename> typename... Mixins>
 class BaseBStarTree : public BaseBTree<Traits, Mixins...> {
 public:
@@ -32,7 +23,7 @@ public:
 
     static constexpr Size MinOrder = 4;   // Garantiza `L >= 2`.
 
-    /// @throws 
+    /** @brief Árbol B* vacío de orden `order`. @throws std::invalid_argument Si `order < MinOrder`. */
     explicit BaseBStarTree(Size order = Parent::DefaultOrder) : Parent(order) {
         if (order < MinOrder) throw std::invalid_argument("El orden del arbol B* debe ser al menos 4");
     }
@@ -42,6 +33,12 @@ protected:
 
     /// Espacio libre de una página.
     static Size free_cells(const Page& page) { return page.capacity() - page.keyCount(); }
+
+    /// Primer hijo de la ventana de 3 hermanos que contiene `pos` sin salirse de `kids` hijos.
+    static Index window_of_three(Index pos, Size kids) {
+        Index first = pos > 0 ? pos - 1 : Index{};
+        return first + 3 > kids ? kids - 3 : first;
+    }
 
     /// `R = 2C + 1` en la raíz (al dividirse en 3, cada página recibe `>= L`); `C` en las demás.
     Size capacity(bool isRoot) const override {
@@ -55,7 +52,7 @@ protected:
         return 2 * (m_order - 1) / 3;
     }
 
-    /// Overflow división de raíz 1→3, rotación a un hermano o división 2→3.
+    /// Overflow: división de raíz 1→3, rotación a un hermano, reparto 3→4 o división 2→3.
     void handle_overflow(PagePtr page) override {
         PagePtr parent = page->parent();
         // Raíz recién creada con un único hijo.
@@ -78,7 +75,11 @@ protected:
             while (page->keyCount() > right->keyCount() + 1) this->borrow_from_left(parent, pos + 1);
             return;
         }
-        // Dividir 2→3
+        // Hermanos llenos: reparto 3→4 si hay 3 hijos; si no, división 2→3.
+        if (parent->childCount() >= 3) {
+            this->redistribute_children(parent, window_of_three(pos, parent->childCount()), 3, 4);
+            return;
+        }
         this->redistribute_children(parent, right ? pos : pos - 1, 2, 3);
     }
 

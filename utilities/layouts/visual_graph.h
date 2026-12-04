@@ -1,8 +1,4 @@
-/**
- * @file visual_graph.h
- * @ingroup layouts
- * @brief Estructuras intermedias agnósticas al contenedor (`VisualNode`, `VisualEdge`, `VisualGraph`).
- */
+/** @brief Estructuras intermedias agnósticas al contenedor (`VisualNode`, `VisualEdge`, `VisualGraph`). @file visual_graph.h @ingroup layouts */
 
 #ifndef __VISUAL_GRAPH_H__
 #define __VISUAL_GRAPH_H__
@@ -24,10 +20,14 @@ struct VisualNode {
     TX y = 0;              /**< Coordenada vertical en filas de lienzo. */
 };
 
+/** @brief Semántica del enlace para el renderizador. */
+enum class VisualEdgeRole { Structural, LeafLink };
+
 /** @brief Arista dirigida o no dirigida entre dos `VisualNode` identificados por su `id`. */
 struct VisualEdge {
     TX from_id = -1; /**< Identificador del nodo origen. */
     TX to_id = -1;   /**< Identificador del nodo destino. */
+    VisualEdgeRole role = VisualEdgeRole::Structural;
 };
 
 /** @brief Grafo 2D completo producido por un layout y consumido por un `GraphRenderer`. */

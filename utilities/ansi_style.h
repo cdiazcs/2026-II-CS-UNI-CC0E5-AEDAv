@@ -1,8 +1,4 @@
-/**
- * @file ansi_style.h
- * @ingroup visualization
- * @brief Utilidades de estilo y color ANSI SGR (4-bit, 8-bit y 24-bit RGB/Hex) con fluent builder.
- */
+/** @brief Utilidades de estilo y color ANSI SGR (4-bit, 8-bit y 24-bit RGB/Hex) con fluent builder. @file ansi_style.h @ingroup visualization */
 
 #ifndef __ANSISTYLE_H__
 #define __ANSISTYLE_H__
@@ -10,56 +6,54 @@
 #include <string>
 #include <string_view>
 #include <sstream>
-#include <cstdint>
 #include <type_traits>
+#include <utility>
 #include <iostream>
 #include "ansi_metrics.h"
+#include "../types.h"
 
-/**
- * @namespace Ansi
- * @brief Agrupa enumeraciones SGR, constructores de color, cálculo de longitud visible y `StyledBuilder`.
- */
+/** @brief Agrupa enumeraciones SGR, constructores de color, cálculo de longitud visible y `StyledBuilder`. @namespace Ansi */
 namespace Ansi {
 
 /** @brief Atributos y estilos tipográficos (SGR - Select Graphic Rendition). */
-enum class Style : uint8_t {
+enum class Style : Byte {
     Reset = 0, Bold = 1, Dim = 2, Italic = 3, Underline = 4, Blink = 5,
     RapidBlink = 6, Reverse = 7, Hidden = 8, Strike = 9, DoubleUnderline = 21, Overline = 53
 };
 
 /** @brief Colores de texto (Foreground) estándar y brillantes (Bright). */
-enum class Color : uint8_t {
+enum class Color : Byte {
     Reset = 0, Black = 30, Red = 31, Green = 32, Yellow = 33, Blue = 34, Magenta = 35, Cyan = 36, White = 37, Default = 39,
     BrightBlack = 90, BrightRed = 91, BrightGreen = 92, BrightYellow = 93, BrightBlue = 94, BrightMagenta = 95, BrightCyan = 96, BrightWhite = 97
 };
 
 /** @brief Colores de fondo (Background) estándar y brillantes (Bright). */
-enum class BgColor : uint8_t {
+enum class BgColor : Byte {
     Default = 49, Black = 40, Red = 41, Green = 42, Yellow = 43, Blue = 44, Magenta = 45, Cyan = 46, White = 47,
     BrightBlack = 100, BrightRed = 101, BrightGreen = 102, BrightYellow = 103, BrightBlue = 104, BrightMagenta = 105, BrightCyan = 106, BrightWhite = 107
 };
 
 /** @brief Color indexado de 8 bits (paleta de 256 colores). */
-struct Color8Val { uint8_t code = 0; bool is_bg = false; };
+struct Color8Val { Byte code = 0; bool is_bg = false; };
 /** @brief Color Truecolor de 24 bits (RGB). */
-struct RgbColor  { uint8_t r = 0, g = 0, b = 0; bool is_bg = false; };
+struct RgbColor  { Byte r = 0, g = 0, b = 0; bool is_bg = false; };
 
 /** @brief Parsea una cadena hexadecimal `#RRGGBB` o `RRGGBB` a `RgbColor`. */
 inline RgbColor parse_hex(std::string_view h, bool bg = false) {
     if (!h.empty() && h[0] == '#') h.remove_prefix(1);
-    uint32_t v = 0;
-    for (char c : h) v = (v << 4) | (c >= '0' && c <= '9' ? c - '0' : (c | 32) - 'a' + 10);
-    return {static_cast<uint8_t>((v >> 16) & 0xFF), static_cast<uint8_t>((v >> 8) & 0xFF), static_cast<uint8_t>(v & 0xFF), bg};
+    TXX v = 0;
+    for (Char c : h) v = (v << 4) | (c >= '0' && c <= '9' ? c - '0' : (c | 32) - 'a' + 10);
+    return {as<Byte>((v >> 16) & 0xFF), as<Byte>((v >> 8) & 0xFF), as<Byte>(v & 0xFF), bg};
 }
 
 // Constructores y constantes de color para Foreground (Fg)
 namespace Fg {
     using enum Color;
     constexpr Color Gray = Color::BrightBlack;
-    constexpr Color8Val Color8(uint8_t c) { return {c, false}; }
-    constexpr Color8Val color8(uint8_t c) { return {c, false}; }
-    constexpr RgbColor  Rgb(uint8_t r, uint8_t g, uint8_t b) { return {r, g, b, false}; }
-    constexpr RgbColor  rgb(uint8_t r, uint8_t g, uint8_t b) { return {r, g, b, false}; }
+    constexpr Color8Val Color8(Byte c) { return {c, false}; }
+    constexpr Color8Val color8(Byte c) { return {c, false}; }
+    constexpr RgbColor  Rgb(Byte r, Byte g, Byte b) { return {r, g, b, false}; }
+    constexpr RgbColor  rgb(Byte r, Byte g, Byte b) { return {r, g, b, false}; }
     inline RgbColor     Hex(std::string_view h) { return parse_hex(h, false); }
     inline RgbColor     hex(std::string_view h) { return parse_hex(h, false); }
 }
@@ -68,17 +62,17 @@ namespace Fg {
 namespace Bg {
     using enum BgColor;
     constexpr BgColor Gray = BgColor::BrightBlack;
-    constexpr Color8Val Color8(uint8_t c) { return {c, true}; }
-    constexpr Color8Val color8(uint8_t c) { return {c, true}; }
-    constexpr RgbColor  Rgb(uint8_t r, uint8_t g, uint8_t b) { return {r, g, b, true}; }
-    constexpr RgbColor  rgb(uint8_t r, uint8_t g, uint8_t b) { return {r, g, b, true}; }
+    constexpr Color8Val Color8(Byte c) { return {c, true}; }
+    constexpr Color8Val color8(Byte c) { return {c, true}; }
+    constexpr RgbColor  Rgb(Byte r, Byte g, Byte b) { return {r, g, b, true}; }
+    constexpr RgbColor  rgb(Byte r, Byte g, Byte b) { return {r, g, b, true}; }
     inline RgbColor     Hex(std::string_view h) { return parse_hex(h, true); }
     inline RgbColor     hex(std::string_view h) { return parse_hex(h, true); }
 }
 
 // Conversión a código SGR ANSI
 template <typename E> requires std::is_enum_v<E>
-inline std::string to_sgr_code(E e) { return std::to_string(static_cast<int>(e)); }
+inline std::string to_sgr_code(E e) { return std::to_string(std::to_underlying(e)); }
 inline std::string to_sgr_code(const Color8Val& c) { return (c.is_bg ? "48;5;" : "38;5;") + std::to_string(c.code); }
 inline std::string to_sgr_code(const RgbColor& c) {
     return (c.is_bg ? "48;2;" : "38;2;") + std::to_string(c.r) + ";" + std::to_string(c.g) + ";" + std::to_string(c.b);
@@ -142,10 +136,10 @@ public:
     StyledBuilder& bg_bright_white()   { return append("107"); }
 
     // 256 Colores (8-bit) y Truecolor (24-bit RGB / Hex)
-    StyledBuilder& color8(uint8_t c)    { return append("38;5;" + std::to_string(c)); }
-    StyledBuilder& bg_color8(uint8_t c) { return append("48;5;" + std::to_string(c)); }
-    StyledBuilder& rgb(uint8_t r, uint8_t g, uint8_t b)    { return append("38;2;" + std::to_string(r) + ";" + std::to_string(g) + ";" + std::to_string(b)); }
-    StyledBuilder& bg_rgb(uint8_t r, uint8_t g, uint8_t b) { return append("48;2;" + std::to_string(r) + ";" + std::to_string(g) + ";" + std::to_string(b)); }
+    StyledBuilder& color8(Byte c)    { return append("38;5;" + std::to_string(c)); }
+    StyledBuilder& bg_color8(Byte c) { return append("48;5;" + std::to_string(c)); }
+    StyledBuilder& rgb(Byte r, Byte g, Byte b)    { return append("38;2;" + std::to_string(r) + ";" + std::to_string(g) + ";" + std::to_string(b)); }
+    StyledBuilder& bg_rgb(Byte r, Byte g, Byte b) { return append("48;2;" + std::to_string(r) + ";" + std::to_string(g) + ";" + std::to_string(b)); }
     StyledBuilder& hex(std::string_view h)    { RgbColor c = Fg::Hex(h); return rgb(c.r, c.g, c.b); }
     StyledBuilder& bg_hex(std::string_view h) { RgbColor c = Bg::Hex(h); return bg_rgb(c.r, c.g, c.b); }
 
