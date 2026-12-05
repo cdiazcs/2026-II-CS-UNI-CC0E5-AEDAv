@@ -48,9 +48,9 @@ bool DemoGraphPersistence();
 bool DemoGraphConcurrency();
 /** @brief A* con ZeroHeuristic, EuclideanHeuristic y ManhattanHeuristic sobre la misma cuadrícula; compara ruta, coste y expansiones. */
 bool DemoAStar();
-/** @brief Con AEDAV_WITH_VTK guarda la escena del grafo con ruta A* en output/vtk_astar.png; sin VTK avisa y devuelve true. */
+/** @brief Guarda la escena del grafo con ruta A* en output/vtk_astar.png si VTK está disponible. */
 bool DemoVTKGraph();
-/** @brief Con AEDAV_WITH_VTK guarda la escena del R-Tree en output/vtk_rtree.png; sin VTK avisa y devuelve true. */
+/** @brief Guarda la escena del R-Tree en output/vtk_rtree.png si VTK está disponible. */
 bool DemoVTKRTree();
 
 #endif // __DEMOS_H__

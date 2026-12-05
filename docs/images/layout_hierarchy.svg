@@ -141,7 +141,7 @@
   <g transform="translate(345, -165)">
     <rect x="-125" y="0" width="250" height="380" class="col-box" stroke="#2E7D32" />
     <text x="0" y="28" class="col-hdr" fill="#1B5E20">3. Formateo y Visualización</text>
-    <text x="0" y="44" class="col-sub">Inyección Cliente + Canvas2D</text>
+    <text x="0" y="44" class="col-sub">Inyección del cliente</text>
     <line x1="-105" y1="54" x2="105" y2="54" stroke="#E0E0E0" stroke-width="1.2" />
 
     <!-- Inyección Cliente con Lambdas -->
@@ -160,10 +160,10 @@
       <text x="0" y="11" class="txt-body" fill="#37474F" text-anchor="middle">VisualNode (x, y, css_class), Edges</text>
     </g>
 
-    <!-- Canvas2D y ConsoleGraphRenderer -->
+    <!-- Rasterización y ConsoleGraphRenderer -->
     <g transform="translate(0, 290)">
       <rect x="-110" y="-36" width="220" height="72" rx="8" fill="#212121" stroke="#424242" stroke-width="1.8" />
-      <text x="0" y="-18" class="txt-title" fill="#80CBC4" text-anchor="middle">Canvas2D &amp; Renderer</text>
+      <text x="0" y="-18" class="txt-title" fill="#80CBC4" text-anchor="middle">Rasterización y renderer</text>
       <text x="0" y="0" class="txt-body" fill="#FFCA28" text-anchor="middle">Matriz celda a celda UTF-8</text>
       <text x="0" y="17" class="txt-body" fill="#81C784" text-anchor="middle">visible_length ANSI-Aware</text>
     </g>

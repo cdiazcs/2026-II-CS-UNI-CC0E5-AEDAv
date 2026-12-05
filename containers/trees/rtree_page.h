@@ -55,6 +55,7 @@ class RTreePage {
     std::unique_ptr<RTreeEntry<Traits>[]> m_entries;
     typename Traits::Box m_bounds{};
     Size m_count{};
+    Index m_id{};
     bool m_leaf;
     bool m_isRoot{};
 
@@ -62,6 +63,7 @@ public:
     RTreePage(Size slots, bool leaf)
         : m_entries(std::make_unique<RTreeEntry<Traits>[]>(slots)), m_leaf(leaf) {}
 
+    Index id() const noexcept { return m_id; }
     bool isLeaf() const noexcept { return m_leaf; }
     bool isRoot() const noexcept { return m_isRoot; }
     /** @brief Hijos de una página interna (0 en hojas), como en las páginas B para reutilizar BTreeLayout. */

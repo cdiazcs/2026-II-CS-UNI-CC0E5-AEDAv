@@ -362,6 +362,7 @@ public:
         return detachChild(index);
     }
 
+    /// Busca por partición binaria la primera posición compatible con Compare.
     Index lowerBound(const T& value) const {
         requireRole(BPlusPageRole::Leaf);
         const Compare compare{};

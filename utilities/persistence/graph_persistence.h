@@ -127,6 +127,11 @@ public:
     }
 
     template <typename Traits>
+    [[nodiscard]] static PersistenceResult saveNew(const Graph<Traits>& graph, const std::filesystem::path& path) {
+        return FilePersistence::saveNew(graph, path);
+    }
+
+    template <typename Traits>
     [[nodiscard]] static PersistenceResult load(Graph<Traits>& graph, const std::filesystem::path& path) {
         Graph<Traits> staged;
         const auto result = FilePersistence::load(staged, path);

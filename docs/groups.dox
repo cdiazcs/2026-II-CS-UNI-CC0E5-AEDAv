@@ -24,7 +24,7 @@
 
 /** @brief Guardado y carga transaccional en archivos mediante los operadores de flujo (`FilePersistence`, B+ y grafos). @defgroup persistence Persistencia */
 
-/** @brief Estilos ANSI, lienzo matricial `Canvas2D`, renderizadores, layouts 2D y visor VTK opcional. @defgroup visualization Visualización y Consola */
+/** @brief Estilos ANSI, rasterización de consola, renderizadores, layouts 2D y visor VTK opcional. @defgroup visualization Visualización y Consola */
 
 /** @addtogroup visualization */
 /** @{ */
@@ -44,3 +44,35 @@
 /** @details `visualization/` proyecta grafos (con ruta A*) y R-Trees a escenas enteras con descripción textual; los adaptadores VTK, detrás de `AEDAV_WITH_VTK`, las dibujan con `make vtk`. @addtogroup visualization */
 
 /** @details `DemoBTree` y `DemoBStarTree` comparten un guion con árboles instrumentados; las demos de comparación y concurrencia muestran el despacho virtual y las inserciones paralelas. @addtogroup demos */
+
+/// @addtogroup bplus
+/// @{
+/// @par Arquitectura e invariantes
+/// BPlusTraits conecta BPlusPage y BPlusIterator con GeneralContainer. BPlusTree incorpora Printable, Readable y Drawable además de los mixins de consulta y recorrido.
+/// Con orden m, cada interna tiene hasta m hijos y m−1 separadores; cada hoja, hasta m−1 pares (clave, Ref). Los mínimos fuera de la raíz son ceil(m/2) hijos y floor(m/2) registros.
+/// La raíz interna tiene al menos dos hijos; una raíz hoja tiene al menos un registro. El árbol vacío carece de raíz y extremos. Se reserva un slot de desborde por categoría.
+/// Los hijos se poseen mediante unique_ptr y el padre y los enlaces recíprocos de hoja son observadores. Todas las hojas comparten profundidad y cada separador equivale al primer registro del hijo derecho.
+/// BPlusTreeValidator comprueba orden estricto, ocupación, slots, padre, fronteras, profundidad, conteo y coherencia de la cadena en ambos sentidos.
+/// @par Operaciones
+/// La búsqueda binaria de página envía una clave igual al separador hacia la derecha. Una inserción duplicada devuelve false y conserva la Ref inicial.
+/// La división de hoja retiene todos los registros y publica como frontera la primera clave derecha. La interna promueve el separador central y transfiere hijos; la cascada puede crear una raíz.
+/// La eliminación prepara cambios antes de publicarlos. Intenta préstamo izquierdo y luego derecho; si fusiona, conserva la izquierda. Repara fronteras, reconecta hojas y contrae la raíz cuando queda un solo hijo.
+/// BPlusIterator avanza por registros y enlaces de hoja. rangeSearch materializa [desde, hasta) según Compare y snapshot devuelve una copia independiente en ese orden.
+/// @par Costes de la implementación
+/// Para altura h y orden m, una búsqueda visita hasta h páginas y hace O(log m) comparaciones por página. Desplazar, reservar o preparar una página cuesta O(m), suponiendo claves y copias de coste constante.
+/// Una cascada puede preparar páginas en hasta h niveles. La eliminación puede recorrer ancestros para reparar separadores; ambos caminos pueden requerir O(h·m) trabajo adicional al descenso.
+/// rangeSearch desciende y recorre dos veces los k resultados para contar y copiar: O(h log m + k). Un paso de iterador es O(1); snapshot copia n registros en O(n).
+/// Con p páginas y q internas, la copia estructural reserva slots y copia datos en O(n + p·m). La validación examina registros y slots internos en O(n + q·m), más el recorrido de páginas y una consulta de altura.
+/// La reconstrucción y la lectura repiten insert por registro. La escritura genérica recorre los registros y emite su representación; BPlusTreePersistence agrega una copia estructural previa y metadatos de cabecera.
+/// @par Formatos y recuperación
+/// FilePersistence usa el flujo Printable/Readable, por ejemplo [(10,7),(25,-3)], preserva el orden del destino y conserva el primer valor de claves equivalentes.
+/// BPlusTreePersistence usa las líneas BPLUS 1, ORDER m y COUNT n seguidas por la secuencia. Rechaza versiones, órdenes, conteos y duplicados inválidos, valida y publica el árbol con el orden del archivo.
+/// En ambos casos la lectura completa precede a la publicación. Un archivo inválido conserva el destino. Se garantiza equivalencia lógica según el formato, sin promesa de reproducir la forma exacta.
+/// El guardado usa un temporal en el mismo directorio; la publicación del archivo no implica durabilidad frente a pérdida de energía. BPLUS limita ORDER a MaxOrder.
+/// @par Sincronización y pruebas
+/// Cada árbol posee un mutex recursivo exclusivo. Los lectores y escritores comparten ese bloqueo; find copia el nodo, rangeSearch y snapshot copian los registros, y la validación observa bajo exclusión.
+/// Los iteradores, punteros de getRoot y referencias observadas por visitSearchPath deben usarse bajo el contrato de préstamo. El callback de visita consulta sin conservar referencias; una mutación invalida los iteradores.
+/// Copiar bloquea el origen y crea otro árbol con mutex propio; asignar por copia publica la versión preparada bajo el mutex del destino. Mover entre árboles adquiere ambos mutex mediante scoped_lock.
+/// Printable mantiene el mutex mientras emite registros. La carga genérica conserva la configuración bajo el mutex del destino. BPlusTreePersistence copia para guardar fuera del bloqueo original y publica al cargar después de validar.
+/// Las pruebas bplus_concurrency_test.cpp y studio_concurrency_test.cpp cubren lecturas, escrituras, validación y persistencia sobre copias independientes; ThreadSanitizer examina las intercalaciones ejecutadas.
+/// @}

@@ -1,4 +1,5 @@
 #include "../algorithms/astar.h"
+#include <array>
 #include <chrono>
 #include <iostream>
 #include <random>
@@ -185,6 +186,27 @@ void identifiers() {
     check(threw && graph.containsVertex(1) && graph.vertexCount() == 1, "fallo al copiar snapshot");
 }
 
+template <Size Count>
+auto dijkstra(const std::optional<TXX> (&edges)[Count][Count], Index origin) {
+    std::array<std::optional<TXX>, Count> costs{};
+    std::array<bool, Count> visited{};
+    costs[origin] = 0;
+    // Busca el siguiente mínimo por escaneo para independizar la referencia del Heap.
+    for (Size pass{}; pass < Count; ++pass) {
+        Index best = Count;
+        for (Index i{}; i < Count; ++i)
+            if (!visited[i] && costs[i] && (best == Count || costs[i] < costs[best])) best = i;
+        if (best == Count) break;
+        visited[best] = true;
+        for (Index j{}; j < Count; ++j) {
+            if (!edges[best][j] || visited[j]) continue;
+            const auto candidate = *costs[best] + *edges[best][j];
+            if (!costs[j] || candidate < *costs[j]) costs[j] = candidate;
+        }
+    }
+    return costs;
+}
+
 void oracle() {
     constexpr TX count = 10;
     std::mt19937 rng(169);
@@ -206,6 +228,9 @@ void oracle() {
                     if (direction == GraphDirection::Undirected) distances[j][i] = weight;
                 }
             }
+            std::array<std::array<std::optional<TXX>, count>, count> reference;
+            for (Index i{}; i < count; ++i) reference[i] = dijkstra(distances, i);
+
             for (TX k{}; k < count; ++k)
                 for (TX i{}; i < count; ++i)
                     for (TX j{}; j < count; ++j)
@@ -220,6 +245,7 @@ void oracle() {
                     check(result.cost == distances[i][j] &&
                           (distances[i][j] ? valid_route(graph, result, i, j) : result.status == Status::Unreachable),
                           "oráculo Floyd-Warshall, h=0");
+                    check(result.cost == reference[i][j], "oráculo Dijkstra, coste ponderado");
                     const auto guided = AStarSearch::search(graph, i, j,
                         [&](const Net&, TX vertex, TX goal) { return distances[vertex][goal].value_or(0); });
                     check(guided.cost == distances[i][j] &&

@@ -4,7 +4,7 @@
 #define AEDAV_ASTAR_H
 
 #include "astar_heuristics.h"
-#include "astar_result.h"
+#include "astar_trace.h"
 #include "../containers/graphs/graph.h"
 #include "../containers/trees/heap.h"
 #include <limits>
@@ -43,6 +43,7 @@ struct Record {
     Cost g{};
     std::optional<Key> predecessor;
     Cost incoming{};
+    bool expanded{};
 };
 }
 
@@ -91,13 +92,32 @@ public:
                               typename Traits::Weight>
     [[nodiscard]] static auto search(const Graph<Traits>& graph, const typename Traits::Identifier& origin,
                                      const typename Traits::Identifier& destination, Heuristic heuristic = {}) {
+        return searchSnapshot(graph.snapshot(), origin, destination, std::move(heuristic));
+    }
+
+    // El llamador mantiene esta captura estable durante toda la búsqueda.
+    template <typename Traits, typename Heuristic = ZeroHeuristic, typename Observer = NoAStarObserver>
+    [[nodiscard]] static auto searchSnapshot(const Graph<Traits>& snapshot, const typename Traits::Identifier& origin,
+                                             const typename Traits::Identifier& destination, Heuristic heuristic = {},
+                                             Observer&& observer = {}) {
         using Id = typename Traits::Identifier;
         using Cost = typename Traits::Weight;
         using Key = graph_detail::Key<Traits>;
         using Entry = astar_detail::Entry<Key, Cost>;
         using Record = astar_detail::Record<Key, Cost>;
         AStarResult<Id, Cost> result;
-        const auto snapshot = graph.snapshot();
+        using Event = AStarEvent<Id, Cost>;
+        using Kind = AStarEventKind;
+        constexpr bool tracing = !std::same_as<std::remove_cvref_t<Observer>, NoAStarObserver>;
+        const auto emit = [&]<typename Make>(Make make) {
+            if constexpr (tracing) std::invoke(observer, make());
+        };
+        const auto finish = [&]() {
+            if (!result.found()) emit([&] { return Event{.kind = Kind::Failed, .status = result.status}; });
+            emit([&] { return Event{.kind = Kind::Completed, .g = result.cost, .status = result.status}; });
+            return std::move(result);
+        };
+        emit([&] { return Event{.kind = Kind::Started, .vertex = origin, .neighbor = destination, .heap = 0}; });
 
         const typename Traits::IdentifierOrder order{};
         const Id* startId{};
@@ -110,23 +130,25 @@ public:
         }
         if (!startId || !targetId) {
             result.status = startId ? AStarStatus::InvalidDestination : AStarStatus::InvalidOrigin;
-            return result;
+            return finish();
         }
 
         if (std::invoke(heuristic, snapshot, *targetId, *targetId) != Cost{}) {
             result.status = AStarStatus::InvalidHeuristic;
-            return result;
+            return finish();
         }
         if (startId == targetId) {
             result.path.push_back(*startId);
             result.status = AStarStatus::Success;
             result.cost = Cost{};
-            return result;
+            emit([&] { return Event{.kind = Kind::Goal, .vertex = *startId, .g = Cost{}, .h = Cost{}, .f = Cost{}, .heap = 0}; });
+            emit([&] { return Event{.kind = Kind::Path, .vertex = *startId, .g = result.cost}; });
+            return finish();
         }
         const Cost estimate = std::invoke(heuristic, snapshot, *startId, *targetId);
         if (!astar_detail::valid_estimate(estimate)) {
             result.status = AStarStatus::InvalidHeuristic;
-            return result;
+            return finish();
         }
 
         const auto start = Key::make(*startId);
@@ -135,51 +157,96 @@ public:
         Heap<HeapAscTraits<Entry>> frontier;
         records[start] = Record{};
         frontier.push({start, Cost{}, estimate}, 0);
+        result.statistics.discovered = result.statistics.inserted = result.statistics.peak = 1;
+        Size heapSize = 1;
+        emit([&] { return Event{.kind = Kind::Discovered, .vertex = *startId, .g = Cost{},
+                                 .h = estimate, .f = estimate, .heap = heapSize}; });
         bool overflow{};
 
-        while (frontier.size() != 0) {
+        while (heapSize != 0) {
             const auto node = frontier.pop();
             const auto& current = node.value();
+            --heapSize;
             ++result.statistics.popped;
+            emit([&] { return Event{.kind = Kind::Popped, .vertex = *current.key.id, .g = current.g,
+                                     .h = Cost(current.f - current.g), .f = current.f, .heap = heapSize}; });
             if (records.lookup(current.key)->g != current.g) {
                 ++result.statistics.stale;
+                emit([&] { return Event{.kind = Kind::Stale, .vertex = *current.key.id,
+                    .oldG = current.g, .g = records.lookup(current.key)->g, .heap = heapSize}; });
                 continue;
             }
             if ((current.key <=> target) == 0) {
+                emit([&] { return Event{.kind = Kind::Goal, .vertex = *current.key.id,
+                                           .g = current.g, .h = Cost{}, .f = current.f, .heap = heapSize}; });
                 reconstruct<Key, Cost>(start, target, records, snapshot.vertexCount(), result);
-                return result;
+                emit([&] { return Event{.kind = Kind::Path, .vertex = *current.key.id, .g = result.cost}; });
+                return finish();
             }
 
             ++result.statistics.expanded;
+            if constexpr (tracing) records[current.key].expanded = true;
+            emit([&] { return Event{.kind = Kind::Expanded, .vertex = *current.key.id, .g = current.g,
+                                     .h = Cost(current.f - current.g), .f = current.f, .heap = heapSize}; });
             const auto edges = snapshot.neighbors(*current.key.id);
             for (Index i{}; i < edges.size(); ++i) {
                 const auto& edge = edges[i].value();
                 const auto key = Key::make(edge.destination);
                 const auto* previous = records.lookup(key);
                 const auto tentative = astar_detail::add(current.g, edge.weight);
+                ++result.statistics.examined;
+                const auto decision = [&](Kind kind, std::string_view reason, std::optional<Cost> h = {},
+                                          std::optional<Cost> f = {}) {
+                    emit([&] { return Event{.kind = kind, .vertex = *current.key.id, .neighbor = edge.destination,
+                        .predecessor = *current.key.id, .weight = edge.weight,
+                        .oldG = previous ? std::optional<Cost>(previous->g) : std::nullopt,
+                        .g = tentative, .h = h, .f = f, .heap = heapSize, .reason = std::string(reason)}; });
+                };
+                decision(Kind::Examined, {});
                 if (!tentative) {
+                    decision(Kind::Rejected, "g fuera del rango");
                     if (!previous) overflow = true;
                     continue;
                 }
-                if (previous && !(*tentative < previous->g)) continue;
+                if (previous && !(*tentative < previous->g)) {
+                    decision(Kind::Rejected, "No mejora el coste");
+                    continue;
+                }
 
                 const Cost h = (key <=> target) == 0 ? Cost{} :
                     std::invoke(heuristic, snapshot, edge.destination, *targetId);
                 if (!astar_detail::valid_estimate(h)) {
+                    decision(Kind::Rejected, "Heurística negativa", h);
                     result.status = AStarStatus::InvalidHeuristic;
-                    return result;
+                    return finish();
                 }
                 const auto priority = astar_detail::add(*tentative, h);
                 if (!priority) {
+                    decision(Kind::Rejected, "f fuera del rango", h);
                     overflow = true;
                     continue;
                 }
+                const auto prior = previous ? std::optional<Cost>(previous->g) : std::nullopt;
+                const bool reopening = tracing && previous && previous->expanded;
+                if (!previous) ++result.statistics.discovered;
                 records[key] = {*tentative, current.key, edge.weight};
                 frontier.push({key, *tentative, *priority}, 0);
+                ++heapSize;
+                ++result.statistics.inserted;
+                ++result.statistics.relaxed;
+                result.statistics.peak = std::max(result.statistics.peak, heapSize);
+                const auto accepted = [&](Kind kind) {
+                    emit([&] { return Event{.kind = kind, .vertex = *current.key.id, .neighbor = edge.destination,
+                        .predecessor = *current.key.id, .weight = edge.weight, .oldG = prior,
+                        .g = tentative, .h = h, .f = priority, .heap = heapSize}; });
+                };
+                accepted(Kind::Relaxed);
+                if (!prior) accepted(Kind::Discovered);
+                if (reopening) accepted(Kind::Reopened);
             }
         }
         if (overflow) result.status = AStarStatus::CostOverflow;
-        return result;
+        return finish();
     }
 };
 

@@ -10,6 +10,7 @@
 #include <cmath>
 #include "../types.h"
 #include "ansi_metrics.h"
+#include "ansi_style.h"
 #include "gotoxy.h"
 #include "layouts/visual_graph.h"
 
@@ -61,14 +62,17 @@ class ConsoleGraphRenderer : public GraphRenderer {
                    TX x2, TX y2, TX len2,
                    bool horizontal_at_from,
                    const ConsoleGlyphs& glyphs,
-                   bool directed = false) {
+                   bool directed = false, bool directionalArrows = false, bool reciprocal = false) {
         // Caso 1: Conexión horizontal pura
         if (y1 == y2) {
             TX start_x = (x1 < x2) ? (x1 + len1) : (x2 + len2);
             TX end_x   = (x1 < x2) ? (x2 - 1) : (x1 - 1);
             for (TX x = start_x; x <= end_x; ++x) {
-                bool is_arrow = directed && ((x1 < x2 && x == end_x) || (x2 < x1 && x == start_x));
-                put_at(x, y1, is_arrow ? glyphs.arrow : glyphs.h_dash);
+                const bool onLeft = x == start_x && (x2 < x1 || reciprocal);
+                const bool onRight = x == end_x && (x1 < x2 || reciprocal);
+                const bool is_arrow = directed && (onLeft || onRight);
+                const auto arrow = directionalArrows && onLeft ? "◄" : glyphs.arrow;
+                put_at(x, y1, is_arrow ? arrow : glyphs.h_dash);
             }
             return;
         }
@@ -80,7 +84,12 @@ class ConsoleGraphRenderer : public GraphRenderer {
             TX y_start = std::min(y1, y2) + 1;
             TX y_end   = std::max(y1, y2) - 1;
             TX col     = (col1 == col2) ? col1 : (x1 + len1 / 2);
-            for (TX y = y_start; y <= y_end; ++y) put_at(col, y, glyphs.v_bar);
+            for (TX y = y_start; y <= y_end; ++y) {
+                const bool top = y == y_start && (y2 < y1 || reciprocal);
+                const bool bottom = y == y_end && (y2 > y1 || reciprocal);
+                const bool head = directed && directionalArrows && (top || bottom);
+                put_at(col, y, head ? (top ? "▲" : "▼") : glyphs.v_bar);
+            }
             return;
         }
 
@@ -118,6 +127,12 @@ class ConsoleGraphRenderer : public GraphRenderer {
         const auto& diag_glyph = (step_x == step_y) ? glyphs.diag_down : glyphs.diag_up;
         for (TX i = 1; i < diff_y; ++i) {
             put_at(corner_x + i * step_x, h_y + i * step_y, diag_glyph);
+        }
+        if (directed && directionalArrows) {
+            if (horizontal_at_from || reciprocal)
+                put_at(d_x - (step_x > 0 ? 1 : -d_len), d_y - step_y, step_y > 0 ? "▼" : "▲");
+            if (!horizontal_at_from || reciprocal)
+                put_at(step_x > 0 ? h_x + h_len : h_x - 1, h_y, step_x > 0 ? "◄" : "►");
         }
     }
 
@@ -195,7 +210,7 @@ public:
             const auto& edge = item_e.getValue();
             const auto* from_node = find_node(edge.from_id);
             const auto* to_node   = find_node(edge.to_id);
-            if (!from_node || !to_node) continue;
+            if (!from_node || !to_node || (edge.reciprocal && edge.from_id > edge.to_id)) continue;
 
             if (edge.role == VisualEdgeRole::LeafLink) {
                 const TX fromWidth = visible_length(from_node->label);
@@ -228,11 +243,35 @@ public:
                 horizontal_at_from = (outgoing_right >= 2) ? false : (from_node->y < to_node->y);
             }
 
+            auto edgeGlyphs = glyphs;
+            if (edge.highlighted || edge.examined || edge.route) {
+                const auto tone = edge.route ? Color::BrightGreen : edge.examined ? Color::BrightMagenta : Color::BrightYellow;
+                for (auto* glyph : {&edgeGlyphs.h_dash, &edgeGlyphs.v_bar, &edgeGlyphs.diag_up, &edgeGlyphs.diag_down, &edgeGlyphs.arrow})
+                    *glyph = styled(*glyph).add(tone).str();
+            }
             draw_edge(
                 from_node->x, from_node->y, as<TX>(visible_length(from_node->label)),
                 to_node->x, to_node->y, as<TX>(visible_length(to_node->label)),
-                horizontal_at_from, glyphs, graph.directed
+                horizontal_at_from, edgeGlyphs, graph.directed, graph.directionalArrows, edge.reciprocal
             );
+        }
+
+        // Las anotaciones horizontales se colocan solo si caben sobre un tramo libre.
+        for (const auto& item : graph.edges) {
+            const auto& edge = item.value();
+            const auto* a = find_node(edge.from_id);
+            const auto* b = find_node(edge.to_id);
+            if (edge.annotation.empty() || !a || !b || a->y != b->y) continue;
+            if (a->x > b->x) std::swap(a, b);
+            const TX begin = a->x + as<TX>(visible_length(a->label)) + 1;
+            const TX length = as<TX>(visible_length(edge.annotation));
+            if (b->x - begin <= length) continue;
+            const TX x = begin + (b->x - begin - length) / 2;
+            const auto overlaps = [&](const VisualNode& node) {
+                return node.y == a->y && node.x < x + length &&
+                    node.x + as<TX>(visible_length(node.label)) > x;
+            };
+            if (std::ranges::none_of(node_list, overlaps)) put_at(x, a->y, edge.annotation);
         }
 
         // 2. Colocar las etiquetas de los nodos directamente en consola

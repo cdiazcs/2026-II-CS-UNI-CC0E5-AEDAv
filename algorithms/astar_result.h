@@ -20,6 +20,8 @@ struct AStarStatistics {
     Size expanded{};
     Size popped{};
     Size stale{};
+    Size discovered{}, examined{}, relaxed{}, inserted{}, peak{};
+    bool operator==(const AStarStatistics&) const = default;
 };
 
 /** @brief Resultado propietario, utilizable tras modificar o destruir el grafo. */

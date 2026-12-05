@@ -3,11 +3,30 @@
     {
       "name": "Default",
       "files": [
-        "containers/trees/btree.h",
-        ".vscode/changelists.json",
-        "containers/trees/bstar_tree.h",
-        "containers/trees/btree_validator.h",
-        "demos.cpp"
+        "demos.cpp",
+        ".gitignore",
+        ".vscode/settings.json",
+        "Makefile",
+        "demos.h",
+        "main.cpp",
+        "tests/rtree_vtk_test.cpp",
+        "utilities/ansi_metrics.h",
+        "utilities/persistence/file_persistence.h",
+        "utilities/side_by_side.h",
+        "visualization/vtk_scene.cpp",
+        "visualization/vtk_scene.h",
+        "demos/studio/studio.cpp",
+        "demos/studio/studio.h",
+        "demos/studio/studio_bplus.cpp",
+        "demos/studio/studio_containers.cpp",
+        "demos/studio/studio_files.cpp",
+        "demos/studio/studio_persistence.h",
+        "demos/studio/studio_session.h",
+        "demos/studio/studio_ui.h",
+        "demos/studio/studio_views.cpp",
+        "demos/studio/studio_views.h",
+        "tests/studio_test.cpp",
+        "visualization/CMakeLists.txt"
       ]
     }
   ],

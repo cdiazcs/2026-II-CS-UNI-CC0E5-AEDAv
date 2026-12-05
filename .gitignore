@@ -72,6 +72,8 @@ main
 
 # Archivos de texto generados
 *.txt
+# Conserva la configuración del visor VTK en el repositorio.
+!/visualization/CMakeLists.txt
 tmp/
 output/
 

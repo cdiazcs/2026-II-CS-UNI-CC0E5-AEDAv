@@ -22,7 +22,7 @@ struct Position {
 /** @brief Límite |x|, |y| <= 1e9 de las coordenadas de mundo aceptadas por la proyección. */
 inline constexpr TX PositionLimit = 1'000'000'000;
 
-enum class VertexRole { Normal, Route, Origin, Destination, Both };
+enum class VertexRole { Normal, Route, Origin, Destination, Both, Pending, Expanded, Current };
 
 /** @brief Vértice proyectado: posición, rótulos serializados, referencia y rol en la ruta. */
 struct DrawVertex {
@@ -38,7 +38,7 @@ struct DrawEdge {
     Index source{};
     Index target{};
     std::string weight;
-    bool route{};
+    bool route{}, examined{};
 };
 
 /** @brief Proyección propietaria con coordenadas de mundo, etiquetas y roles de ruta. */
@@ -92,6 +92,9 @@ inline std::string_view roleName(VertexRole role) {
         case VertexRole::Origin: return "origin";
         case VertexRole::Destination: return "destination";
         case VertexRole::Both: return "origin/destination";
+        case VertexRole::Pending: return "pending";
+        case VertexRole::Expanded: return "expanded";
+        case VertexRole::Current: return "current";
     }
     throw std::invalid_argument("Rol de vértice desconocido");
 }

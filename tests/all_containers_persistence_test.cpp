@@ -28,6 +28,35 @@ void check(bool ok, std::string_view description) {
     }
 }
 
+struct ThrowingListTraits : LinkedListAscTraits<TX> {
+    struct Compare {
+        inline static bool armed{};
+        bool operator()(TX a, TX b) const {
+            if (armed) throw std::runtime_error("comparador instrumentado");
+            return a < b;
+        }
+    };
+};
+
+void circularInsertion() {
+    struct List : CircularLinkedList<ThrowingListTraits> {
+        bool closed() const { return this->m_pTail && this->m_pTail->m_pNext == this->m_pRoot; }
+    } list;
+    list.insert(2, 20);
+    list.insert(1, 10);
+    list.insert(3, 30);
+    list.insert(2, 21);
+    const auto serialize = [&] { std::ostringstream output; output << list; return output.str(); };
+    const auto expected = "[(1,10),(2,20),(2,21),(3,30)]";
+    check(list.closed() && serialize() == expected, "inserción ordenada en lista circular");
+    ThrowingListTraits::Compare::armed = true;
+    bool threw{};
+    try { list.insert(5, 50); }
+    catch (const std::runtime_error&) { threw = true; }
+    ThrowingListTraits::Compare::armed = false;
+    check(threw && list.closed() && serialize() == expected, "excepción del comparador conserva el ciclo");
+}
+
 class TestDirectory {
 public:
     fs::path path;

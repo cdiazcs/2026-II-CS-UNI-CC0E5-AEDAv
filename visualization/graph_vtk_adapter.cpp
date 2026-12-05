@@ -58,7 +58,7 @@ vtkSmartPointer<vtkGraph> buildGraph(const GraphSceneData& data) {
             throw std::invalid_argument("Índice de arista inválido para VTK");
         graph->AddEdge(vtkId(edge.source), vtkId(edge.target));
         weights->InsertNextValue(edge.weight);
-        edgeRoles->InsertNextValue(edge.route ? "path" : "normal");
+        edgeRoles->InsertNextValue(edge.route ? "path" : edge.examined ? "examined" : "normal");
     }
     graph->GetEdgeData()->AddArray(weights);
     graph->GetEdgeData()->AddArray(edgeRoles);

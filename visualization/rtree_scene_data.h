@@ -5,6 +5,7 @@
 
 #include "../containers/trees/rtree_validator.h"
 #include <locale>
+#include <map>
 #include <optional>
 #include <sstream>
 
@@ -19,6 +20,8 @@ struct SpatialRegion {
     Size depth{};
     bool leaf{};
     SpatialBox bounds;
+    Size occupancy{};
+    bool operator==(const SpatialRegion&) const = default;
 };
 
 /** @brief Registro espacial con la hoja que lo contiene y la marca de coincidencia con la consulta. */
@@ -29,6 +32,7 @@ struct SpatialObject {
     std::string value;
     Ref ref{};
     bool selected{};
+    bool operator==(const SpatialObject&) const = default;
 };
 
 /** @brief Snapshot para dibujar regiones, objetos y resultados sin referencias prestadas. */
@@ -38,6 +42,7 @@ struct RTreeSceneData {
     SpatialBox query;
     Size height{};
     Size hits{};
+    bool hasQuery{true};
 };
 
 /** @brief Copia una caja a SpatialBox: range_error si una coordenada excede coordinateLimit(), invalid_argument si está desordenada. */
@@ -55,28 +60,18 @@ SpatialBox projectBounds(const Box& source) {
     return box;
 }
 
-/** @brief La consulta propia y el recorrido de páginas operan sobre la misma captura validada. */
+// Proyecta bajo el bloqueo del árbol y conserva los identificadores de las páginas.
 template <typename Traits>
-RTreeSceneData projectRTree(const spatial::BaseRTree<Traits>& tree, const typename Traits::Box& query) {
-    const auto snapshot = tree.snapshot();
-    const auto validation = spatial::validateRTree(snapshot);
-    if (!validation) throw std::logic_error(validation.error);
-    const auto matches = snapshot.searchIntersecting(query);
-    BaseVector<VectorAscTraits<bool>> selected;
-    selected.reserve(validation.records);
-    for (Index i{}; i < validation.records; ++i) selected.push_back(false);
-    for (Index i{}; i < matches.size(); ++i) selected[matches[i].value().ordinal].value() = true;
-
+RTreeSceneData captureRTree(const spatial::BaseRTree<Traits>& tree) {
+    std::lock_guard lock(tree.mutex());
     RTreeSceneData data;
-    data.query = projectBounds(query);
-    data.height = validation.height;
-    data.hits = matches.size();
-    data.regions.reserve(validation.pages);
-    data.objects.reserve(validation.records);
+    data.hasQuery = false;
+    data.height = tree.height();
+    data.objects.reserve(tree.size());
     const auto visit = [&](this auto&& recurse, const spatial::RTreePage<Traits>& page,
                            Size depth, std::optional<Index> parent) -> void {
-        const auto id = data.regions.size();
-        data.regions.push_back({id, parent, depth, page.isLeaf(), projectBounds(page.bounds())});
+        const auto id = page.id();
+        data.regions.push_back({id, parent, depth, page.isLeaf(), projectBounds(page.bounds()), page.size()});
         for (Index i{}; i < page.size(); ++i) {
             const auto& entry = page.entry(i);
             if (const auto* child = entry.child()) {
@@ -88,11 +83,44 @@ RTreeSceneData projectRTree(const spatial::BaseRTree<Traits>& tree, const typena
                 value << record.data.value();
                 if (!value) throw std::invalid_argument("Valor espacial no serializable para etiqueta");
                 data.objects.push_back({record.ordinal, id, projectBounds(record.bounds), std::move(value).str(),
-                                        record.data.getRef(), selected[record.ordinal].value()});
+                                        record.data.getRef(), false});
             }
         }
     };
-    if (const auto* root = snapshot.getRoot()) visit(*root, 0, std::nullopt);
+    if (const auto* root = tree.getRoot()) visit(*root, 0, std::nullopt);
+    return data;
+}
+
+/** @brief La consulta propia y la proyección operan bajo el mismo bloqueo. */
+template <typename Traits>
+RTreeSceneData projectRTree(const spatial::BaseRTree<Traits>& tree, const typename Traits::Box& query) {
+    std::lock_guard lock(tree.mutex());
+    const auto validation = spatial::validateRTree(tree);
+    if (!validation) throw std::logic_error(validation.error);
+    const auto matches = tree.searchIntersecting(query);
+    auto data = captureRTree(tree);
+    BaseVector<VectorAscTraits<bool>> selected;
+    selected.reserve(tree.size());
+    for (Index i{}; i < tree.size(); ++i) selected.push_back(false);
+    for (Index i{}; i < matches.size(); ++i) selected[matches[i].value().ordinal].value() = true;
+    for (Index i{}; i < data.objects.size(); ++i) {
+        auto& object = data.objects[i].value();
+        object.selected = selected[object.ordinal].value();
+    }
+    std::map<Index, Index> ids;
+    for (Index i{}; i < data.regions.size(); ++i) ids.emplace(data.regions[i].value().id, i);
+    for (Index i{}; i < data.regions.size(); ++i) {
+        auto& region = data.regions[i].value();
+        region.id = i;
+        if (region.parent) region.parent = ids.at(*region.parent);
+    }
+    for (Index i{}; i < data.objects.size(); ++i) {
+        auto& object = data.objects[i].value();
+        object.page = ids.at(object.page);
+    }
+    data.hasQuery = true;
+    data.query = projectBounds(query);
+    data.hits = matches.size();
     return data;
 }
 

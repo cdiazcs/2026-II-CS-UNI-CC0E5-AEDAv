@@ -23,7 +23,7 @@ protected:
     using Parent::m_pRoot;
 
     /** @brief Cierra el enlace circular conectando la cola con la raíz. */
-    void linkNode(NodePtr pNew, NodePtr pPrev, NodePtr pNext = nullptr) override {
+    void linkNode(NodePtr, NodePtr, NodePtr = nullptr) override {
         if (m_pTail) m_pTail->m_pNext = m_pRoot;
     }
 public:

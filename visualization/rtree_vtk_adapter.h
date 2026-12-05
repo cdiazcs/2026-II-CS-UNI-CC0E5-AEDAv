@@ -12,6 +12,7 @@
 
 namespace aedav::visual {
 class VTKScene;
+struct SpatialFrame;
 
 enum class SpatialLayer { Region, Object, Match, Query };
 
@@ -23,6 +24,7 @@ Tone regionTone(const RTreeSceneData& data, Size depth);
 
 /** @brief Compone regiones coloreadas por altura, objetos, consulta, rótulos y leyenda. */
 void addRTreeActors(VTKScene& scene, const RTreeSceneData& data);
+void addSpatialFrameActors(VTKScene& scene, const SpatialFrame& frame);
 
 }
 

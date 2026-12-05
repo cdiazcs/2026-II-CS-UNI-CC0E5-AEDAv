@@ -79,19 +79,26 @@ protected:
     using Parent::m_mutex;
 
     /** @brief Gancho virtual para enlazar punteros adicionales en subclases (doble/circular). */
-    virtual void linkNode(NodePtr pNew, NodePtr pPrev, NodePtr pNext = nullptr) {}
+    virtual void linkNode(NodePtr, NodePtr, NodePtr = nullptr) {}
 private:
 
     NodePtr GetRoot() const { return m_pRoot; }
-    /** @brief Inserta recursivamente manteniendo el orden definido por `m_comp`. */
-    void internalInsert(const value_type& value, Ref ref, NodePtr& rParent, NodePtr pPrev = nullptr);
 
 public:
     BaseLinkedList() = default;
     BaseLinkedList(const BaseLinkedList& another) { *this = another; }
     BaseLinkedList(BaseLinkedList&& another) noexcept { *this = std::move(another); }
-    BaseLinkedList& operator=(const BaseLinkedList& another);
-    BaseLinkedList& operator=(BaseLinkedList&& another) noexcept;
+    BaseLinkedList& operator=(const BaseLinkedList& another) {
+        this->copy_from(another);
+        return *this;
+    }
+    BaseLinkedList& operator=(BaseLinkedList&& another) noexcept {
+        this->move_from(another, [&] {
+            m_pRoot = std::exchange(another.m_pRoot, nullptr);
+            m_pTail = std::exchange(another.m_pTail, nullptr);
+        });
+        return *this;
+    }
     /** @brief Construye la lista insertando los pares `(valor, ref)` al final. */
     BaseLinkedList(initializer_list<pair<value_type, Ref>> values) {
         for (const auto &v : values)
@@ -108,8 +115,18 @@ public:
     /** @brief Inserta un nodo en la posición ordenada según `Compare`. @param value Valor del nuevo nodo. @param ref Referencia asociada. */
     void insert(const value_type& value, Ref ref) {
         scoped_lock lock(m_mutex);
-        if (m_pTail) m_pTail->m_pNext = nullptr; // Si es circular rompe el ciclo temporalmente
-        internalInsert(value, ref, m_pRoot);
+        NodePtr* slot = &m_pRoot;
+        NodePtr previous = nullptr;
+        // Recorre hasta la cola sin abrir el ciclo antes de comparar y construir.
+        while (*slot && (!previous || previous != m_pTail) && !m_comp(value, (*slot)->getValue())) {
+            previous = *slot;
+            slot = &previous->m_pNext;
+        }
+        const auto next = previous && previous == m_pTail ? nullptr : *slot;
+        const auto node = new Node(value, ref, next);
+        *slot = node;
+        if (!next) m_pTail = node;
+        linkNode(node, previous, next);
     }
     
     // Iterators
@@ -119,21 +136,6 @@ public:
     ForwardIterator end() const override { return ForwardIterator(nullptr); }
 };
 
-
-template <typename Traits, template <typename> typename... Mixins>
-auto BaseLinkedList<Traits, Mixins...>::operator=(const BaseLinkedList& other) -> BaseLinkedList& { 
-    this->copy_from(other);
-    return *this;
-}
-
-template <typename Traits, template <typename> typename... Mixins>
-auto BaseLinkedList<Traits, Mixins...>::operator=(BaseLinkedList&& other) noexcept -> BaseLinkedList& {
-    this->move_from(other, [&]{
-        m_pRoot = std::exchange(other.m_pRoot, nullptr);
-        m_pTail = std::exchange(other.m_pTail, nullptr);
-    });
-    return *this;
-}
 
 template <typename Traits, template <typename> typename... Mixins>
 void BaseLinkedList<Traits, Mixins...>::clear(){
@@ -163,22 +165,6 @@ void BaseLinkedList<Traits, Mixins...>::push_back(const value_type& value, Ref r
         m_pTail = new_node;
     }
     linkNode(new_node, pPrev, nullptr);
-}
-
-/*
-internalInsert(...) recorre todos los nodos hasta llegar al final, y en la condición de parada
-si el nodo padre es nullptr, crea uno nuevo con el valor y retorna
-insert(...) empieza desde el nodo raiz
-*/
-template <typename Traits, template <typename> typename... Mixins>
-void BaseLinkedList<Traits, Mixins...>::internalInsert(const value_type& value, Ref ref, NodePtr& rParent, NodePtr pPrev) {
-    if (rParent == nullptr || m_comp(value, rParent->getValue())) {
-        rParent = new Node(value, ref, rParent);
-        if (rParent->m_pNext == nullptr) m_pTail = rParent;
-        linkNode(rParent, pPrev, rParent->m_pNext);
-        return;
-    }
-    internalInsert(value, ref, rParent->m_pNext, rParent);
 }
 
 #endif // __LINKEDLIST_H__

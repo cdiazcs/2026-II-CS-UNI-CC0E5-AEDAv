@@ -28,6 +28,8 @@ struct VisualEdge {
     TX from_id = -1; /**< Identificador del nodo origen. */
     TX to_id = -1;   /**< Identificador del nodo destino. */
     VisualEdgeRole role = VisualEdgeRole::Structural;
+    std::string annotation{};
+    bool highlighted{}, reciprocal{}, examined{}, route{};
 };
 
 /** @brief Grafo 2D completo producido por un layout y consumido por un `GraphRenderer`. */
@@ -37,6 +39,7 @@ struct VisualGraph {
     TX width = 0;                   /**< Ancho total del lienzo requerido. */
     TX height = 0;                  /**< Alto total del lienzo requerido. */
     bool directed = false;          /**< Indica si las aristas deben dibujarse con flechas. */
+    bool directionalArrows{};
 };
 
 #endif // __VISUAL_GRAPH_H__

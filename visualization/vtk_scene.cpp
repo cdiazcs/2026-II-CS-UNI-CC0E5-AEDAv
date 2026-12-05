@@ -3,8 +3,11 @@
 #ifdef AEDAV_WITH_VTK
 
 #include "vtk_scene.h"
+#include "../utilities/persistence/file_persistence.h"
 
 #include <stdexcept>
+#include <exception>
+#include <vtkCallbackCommand.h>
 
 #include <vtkBillboardTextActor3D.h>
 #include <vtkCamera.h>
@@ -19,6 +22,7 @@
 #include <vtkTextActor.h>
 #include <vtkTextProperty.h>
 #include <vtkWindowToImageFilter.h>
+#include <vtkUnsignedCharArray.h>
 
 namespace aedav::visual {
 
@@ -35,16 +39,25 @@ VTKScene::VTKScene(const std::string& title)
 
 void VTKScene::add(vtkProp* prop) { renderer->AddViewProp(prop); }
 
+void VTKScene::clearActors() { renderer->RemoveAllViewProps(); }
+
 void VTKScene::fit() {
     renderer->ResetCamera();
     renderer->GetActiveCamera()->Zoom(ratio(85, 100));
     renderer->ResetCameraClippingRange();
 }
 
-void VTKScene::show(bool timed) {
+void VTKScene::show(bool timed) { showImpl(timed, {}, {}); }
+
+void VTKScene::showControlled(const std::function<Key(std::string_view)>& key, const std::function<bool()>& tick) {
+    showImpl(false, key, tick);
+}
+
+void VTKScene::showImpl(bool timed, const std::function<Key(std::string_view)>& key,
+                        const std::function<bool()>& tick) {
 #ifdef __linux__
     if (!window->IsA("vtkXOpenGLRenderWindow") && !window->IsA("vtkSDL2OpenGLRenderWindow"))
-        throw std::runtime_error("El backend VTK activo es offscreen. Use --png o una sesión gráfica X11");
+        throw VTKInteractiveUnavailable("El backend VTK activo es offscreen. Use --png o una sesión gráfica X11");
 #endif
     vtkNew<vtkInteractorStyleTrackballCamera> style;
     interactor->SetRenderWindow(window);
@@ -58,10 +71,63 @@ void VTKScene::show(bool timed) {
         if (interactor->CreateOneShotTimer(700) == 0)
             throw std::runtime_error("No se pudo crear el temporizador de la ventana VTK");
     }
+    std::exception_ptr error;
+    vtkNew<vtkCallbackCommand> observer;
+    struct Controls {
+        const std::function<Key(std::string_view)>& key;
+        const std::function<bool()>& tick;
+        vtkCallbackCommand& observer;
+        std::exception_ptr& error;
+        bool handled{};
+    } controls{key, tick, *observer, error};
+    // Retira los callbacks antes de destruir el estado local que utilizan.
+    struct PlaybackRegistration {
+        vtkRenderWindowInteractor& input;
+        vtkCallbackCommand& observer;
+        TX timer{};
+        ~PlaybackRegistration() {
+            input.RemoveObserver(&observer);
+            if (timer) input.DestroyTimer(timer);
+        }
+    } registration{*interactor, *observer};
+    if (key || tick) {
+        observer->SetClientData(&controls);
+        observer->SetCallback([](vtkObject* sender, std::make_unsigned_t<decltype(std::declval<vtkObject&>().AddObserver(vtkCommand::NoEvent, std::declval<vtkCommand*>()))> event, void* opaque, void*) {
+            auto* control = reinterpret_cast<Controls*>(opaque);
+            auto* input = vtkRenderWindowInteractor::SafeDownCast(sender);
+            control->observer.AbortFlagOff();
+            try {
+                if (event == vtkCommand::KeyPressEvent && control->key) {
+                    const auto* symbol = input->GetKeySym();
+                    const auto result = control->key(symbol ? symbol : "");
+                    control->handled = result != Key::Pass;
+                    if (control->handled) {
+                        control->observer.AbortFlagOn();
+                        if (result == Key::Close) input->TerminateApp();
+                        else input->Render();
+                    }
+                } else if (event == vtkCommand::CharEvent && control->handled) {
+                    control->observer.AbortFlagOn();
+                    control->handled = false;
+                } else if (event == vtkCommand::TimerEvent && control->tick && control->tick()) input->Render();
+            } catch (...) {
+                control->error = std::current_exception();
+                input->TerminateApp();
+            }
+        });
+        interactor->AddObserver(vtkCommand::KeyPressEvent, observer, 1);
+        interactor->AddObserver(vtkCommand::CharEvent, observer, 1);
+        interactor->AddObserver(vtkCommand::TimerEvent, observer, 1);
+        if (tick) {
+            registration.timer = interactor->CreateRepeatingTimer(25);
+            if (!registration.timer) throw std::runtime_error("Temporizador de reproducción no disponible");
+        }
+    }
     interactor->Start();
+    if (error) std::rethrow_exception(error);
 }
 
-void VTKScene::writePNG(const std::filesystem::path& path) {
+void VTKScene::writePNG(const std::filesystem::path& path, bool replace) {
     window->ShowWindowOff();
     window->UseOffScreenBuffersOn();
     fit();
@@ -77,15 +143,16 @@ void VTKScene::writePNG(const std::filesystem::path& path) {
 
     vtkNew<vtkPNGWriter> writer;
     writer->SetInputConnection(capture->GetOutputPort());
-    writer->SetFileName(path.string().c_str());
+    writer->WriteToMemoryOn();
     writer->Write();
-    if (writer->GetErrorCode() != vtkErrorCode::NoError)
+    if (writer->GetErrorCode() != vtkErrorCode::NoError || !writer->GetResult() || !writer->GetResult()->GetSize())
         throw std::runtime_error("VTK no pudo guardar el PNG");
 
     vtkNew<vtkPNGReader> reader;
-    if (!reader->CanReadFile(path.string().c_str()))
-        throw std::runtime_error("El resultado no es un PNG legible");
-    reader->SetFileName(path.string().c_str());
+    const auto* bytes = writer->GetResult()->GetPointer(0);
+    const auto length = writer->GetResult()->GetNumberOfValues();
+    reader->SetMemoryBuffer(bytes);
+    reader->SetMemoryBufferLength(length);
     reader->Update();
     auto* image = reader->GetOutput();
     const auto* expected = window->GetSize();
@@ -94,6 +161,12 @@ void VTKScene::writePNG(const std::filesystem::path& path) {
     image->GetScalarRange(range);
     if (dimensions[0] != expected[0] || dimensions[1] != expected[1] || range[0] == range[1])
         throw std::runtime_error("La captura VTK está vacía o tiene dimensiones incorrectas");
+
+    // Publica la imagen validada con la misma política de archivos nuevos del Studio.
+    const std::string_view png(reinterpret_cast<const Char*>(bytes), as<Size>(length));
+    const auto saved = replace ? FilePersistence::save(png, path) : FilePersistence::saveNew(png, path);
+    if (!saved) throw std::runtime_error("No se pudo publicar el PNG: " +
+        (saved.error ? saved.error.message() : std::string("error de escritura")));
 }
 
 void VTKScene::caption(const std::string& text, Tone tone, TX x, TX y, TX size) {

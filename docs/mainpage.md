@@ -12,8 +12,11 @@ La biblioteca está diseñada en **C++23** alrededor de un núcleo componible ba
 - **Composición por Mixins:** `GeneralContainer` ensambla capacidades modulares (`Callable`, `Searchable`, `Printable`, `Applicable`, `Reversible`, `Readable`, `Drawable`) definidas en `mixins.h`.
 - **Vistas no propietarias $O(1)$:** `BaseView` y `FilterViewMixin` filtran en tiempo de compilación únicamente los mixins de consulta compatibles con vistas de solo lectura.
 - **Iteradores CRTP y Recorrido de Euler:** `GeneralIterator` provee la base para iteradores lineales, mientras que `BinaryTreeIterator` unifica los 14 recorridos de árboles binarios (7 órdenes × 2 direcciones) mediante una máquina de estados por máscara de bits (`Phase`, `Order`, `Direction`).
-- **Visualización 2D desacoplada:** `Drawable` proyecta cualquier contenedor mediante un layout (`BaseLayout`, `TreeLayout`, `VerticalTreeLayout`, `HorizontalTreeLayout`, `CircularListLayout`, `MerkleTreeLayout`) hacia un `VisualGraph` agnóstico, que `ConsoleGraphRenderer` dibuja en consola sobre `Canvas2D`.
+- **Visualización 2D desacoplada:** `Drawable` proyecta cualquier contenedor mediante un layout (`BaseLayout`, `TreeLayout`, `VerticalTreeLayout`, `HorizontalTreeLayout`, `CircularListLayout`, `MerkleTreeLayout`) hacia un `VisualGraph` agnóstico, que `ConsoleGraphRenderer` dibuja mediante posicionamiento de consola y que `rasterize_console` puede capturar por filas.
 - **Árboles multipágina:** `BaseBTree` comparte inserción, búsqueda y eliminación. `BaseBStarTree` especializa la ocupación y el balanceo. `BTreeIterator` recorre las páginas en espacio auxiliar constante y `BTreeLayout` las proyecta hacia `VisualGraph`.
+
+
+Algorithm Studio comparte estas proyecciones con el visor opcional. A* y R-Tree emiten eventos propietarios y acotados. Cada reproducción usa el mismo fotograma en terminal y VTK. En B+ y Graph, las capturas de trabajo son copias estables. La persistencia valida la entrada antes de sustituir el destino y los guardados de archivo nuevo usan enlaces duros para evitar reemplazos.
 
 ---
 
@@ -144,7 +147,7 @@ digraph ArchitectureMap {
 | **Árboles y montículos** | `BaseBinaryTree`, `BinaryTreeIterator`, `BaseAVLTree`, `BaseHeap`, `MinHeap`, `MaxHeap` | `binary_tree.h`, `avl_tree.h`, `heap.h` |
 | **Árboles multipágina** | `BaseBTree`, `BaseBStarTree`, `BTreePage`, `BTreeIterator`, `BTreeTraits`, `BTreeLayout` | `btree.h`, `bstar_tree.h`, `btree_layout.h` |
 | **Criptografía y diccionarios** | `BaseMerkleTree`, `DefaultMerkleHasher`, `MerkleProofStep`, `BaseHashTable`, `HashEntry` | `merkle_tree.h`, `hash_table.h` |
-| **Renderizado y layouts** | `GraphRenderer`, `ConsoleGraphRenderer`, `Canvas2D`, `VisualGraph`, `BaseLayout` | `render.h`, `layouts.h`, `ansi_style.h` |
+| **Renderizado y layouts** | `GraphRenderer`, `ConsoleGraphRenderer`, `rasterize_console`, `VisualGraph`, `BaseLayout` | `render.h`, `layouts.h`, `ansi_style.h` |
 
 ---
 

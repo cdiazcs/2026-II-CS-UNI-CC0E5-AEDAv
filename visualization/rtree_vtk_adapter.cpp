@@ -3,6 +3,7 @@
 #ifdef AEDAV_WITH_VTK
 
 #include "rtree_vtk_adapter.h"
+#include "rtree_playback.h"
 #include "vtk_scene.h"
 
 #include <limits>
@@ -70,7 +71,7 @@ vtkSmartPointer<vtkPolyData> spatialGeometry(const RTreeSceneData& data, Spatial
     points->SetDataTypeToDouble();
     vtkNew<vtkCellArray> lines, vertices;
     if (layer == SpatialLayer::Query) {
-        outline(*points, *lines, *vertices, data.query);
+        if (data.hasQuery) outline(*points, *lines, *vertices, data.query);
     } else if (layer == SpatialLayer::Region) {
         for (Index i{}; i < data.regions.size(); ++i) {
             const auto& region = data.regions[i].value();
@@ -121,6 +122,50 @@ void addRTreeActors(VTKScene& scene, const RTreeSceneData& data) {
     scene.caption("Objetos", objectColor, 296, 16, 16);
     scene.caption("Coincidencias", matchColor, 385, 16, 16);
     scene.caption("Consulta", queryColor, 536, 16, 16);
+}
+
+void addSpatialFrameActors(VTKScene& scene, const SpatialFrame& frame) {
+    const auto marks = spatialMarks(frame);
+    const auto paintMark = [&](std::string_view symbols, Tone tone, TX width) {
+        vtkNew<vtkPoints> points;
+        points->SetDataTypeToDouble();
+        vtkNew<vtkCellArray> lines, vertices;
+        for (const auto& item : marks) {
+            const auto& mark = item.value();
+            if (symbols.find(mark.glyph) != symbols.npos) outline(*points, *lines, *vertices, mark.box);
+        }
+        if (!lines->GetNumberOfCells() && !vertices->GetNumberOfCells()) return;
+        vtkNew<vtkPolyData> data;
+        data->SetPoints(points); data->SetLines(lines); data->SetVerts(vertices);
+        vtkNew<vtkPolyDataMapper> mapper;
+        mapper->SetInputData(data);
+        vtkNew<vtkActor> actor;
+        actor->SetMapper(mapper);
+        auto* property = actor->GetProperty();
+        property->LightingOff();
+        property->SetLineWidth(ratio(width, 10));
+        property->SetPointSize(ratio(width * 2, 10));
+        paint(*property, tone);
+        scene.add(actor);
+    };
+    paintMark("Rm", rootColor, 35);
+    paintMark("h", leafColor, 25);
+    paintMark("o", objectColor, 17);
+    paintMark("?*", queryColor, 35);
+    paintMark("+aA", matchColor, 45);
+    paintMark("bB", {450, 1000, 950}, 38);
+    paintMark("!", {990, 450, 380}, 45);
+    if (frame.scene.regions.size() <= 18)
+        for (const auto& item : frame.scene.regions) {
+            const auto& r = item.value();
+            scene.tag(corner(r.bounds), "P" + std::to_string(r.id), regionTone(frame.scene, r.depth), 13, 3, 4);
+        }
+    if (frame.scene.objects.size() <= 18)
+        for (const auto& item : frame.scene.objects) {
+            const auto& object = item.value();
+            scene.tag(corner(object.bounds), "#" + std::to_string(object.ordinal) + " " + object.value,
+                      object.selected ? queryColor : objectColor, 12, 4, -15);
+        }
 }
 
 }

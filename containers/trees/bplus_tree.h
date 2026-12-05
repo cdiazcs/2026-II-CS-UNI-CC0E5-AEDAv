@@ -595,6 +595,7 @@ public:
         insert(value, ref);
     }
 
+    /// Devuelve una copia del registro bajo el mutex; la Ref es parte del nodo copiado.
     std::optional<Node> find(const value_type& value) const {
         std::lock_guard lock(this->mutex());
         if (const auto* node = matching_record(value)) return *node;

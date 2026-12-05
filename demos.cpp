@@ -1769,7 +1769,7 @@ bool DemoVTKGraph() {
 #else
     cout << "  " << styled("VTK no disponible: compile con make vtk (AEDAV_WITH_VTK) y ejecute build/vtk/aedav_demos --vtk-graph")
                         .bright_yellow() << "\n\n";
-    return true;
+    return false;
 #endif
 }
 
@@ -1783,6 +1783,6 @@ bool DemoVTKRTree() {
 #else
     cout << "  " << styled("VTK no disponible: compile con make vtk (AEDAV_WITH_VTK) y ejecute build/vtk/aedav_demos --vtk-rtree")
                         .bright_yellow() << "\n\n";
-    return true;
+    return false;
 #endif
 }

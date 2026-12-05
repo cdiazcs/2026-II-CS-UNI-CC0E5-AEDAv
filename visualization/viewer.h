@@ -13,6 +13,9 @@
 
 namespace aedav::visual {
 
+class AStarPlayback;
+void viewAStarPlayback(AStarPlayback& replay, const std::filesystem::path& output, bool pngOnly);
+
 /** @brief Destino de la vista: PNG fuera de pantalla, o ventana interactiva (timed la cierra sola). */
 struct ViewOptions {
     std::optional<std::filesystem::path> png;

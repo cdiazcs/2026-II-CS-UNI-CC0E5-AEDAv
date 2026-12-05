@@ -9,7 +9,7 @@
 TX main() {
 #ifndef AEDAV_WITH_VTK
     std::cout << "omitido: rtree_vtk_test necesita VTK (vtkPolyData); ejecútelo con make vtk-test\n";
-    return 0;
+    return 77;
 #else
     using namespace aedav::visual;
     Size checks{}, failures{};

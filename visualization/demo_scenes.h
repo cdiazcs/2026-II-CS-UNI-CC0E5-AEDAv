@@ -9,7 +9,7 @@
 namespace aedav::visual {
 
 /** @brief Grafo dirigido con ciclo, vértice aislado y componente separada, en disposición circular. */
-inline GraphSceneData graphScene() {
+inline Graph<GraphTraits<std::string, std::string, TX>> exampleGraph() {
     Graph<GraphTraits<std::string, std::string, TX>> graph(GraphDirection::Directed);
     graph.addVertex("A", "Estación", -10);
     graph.addVertex("B", "Cruce", 20);
@@ -22,22 +22,33 @@ inline GraphSceneData graphScene() {
     graph.addEdge("A", "C", 8);
     graph.addEdge("B", "C", 2);
     graph.addEdge("D", "F", 5);
-    return projectGraph(graph);
+    return graph;
+}
+
+inline GraphSceneData graphScene() {
+    return projectGraph(exampleGraph());
+}
+
+// Crea la misma cuadrícula para el visor histórico y para el laboratorio.
+template <typename G, typename Id>
+void fillClassicAStarGrid(G& graph, Id key) {
+    constexpr TX columns = 5, rows = 4;
+    for (TX id{}; id < columns * rows; ++id) graph.addVertex(key(id), "", id);
+    for (TX row{}; row < rows; ++row) {
+        for (TX column{}; column < columns; ++column) {
+            const TX id = row * columns + column;
+            if (column + 1 < columns && !(column == 1 && row < 2)) graph.addEdge(key(id), key(id + 1), 1);
+            if (row + 1 < rows) graph.addEdge(key(id), key(id + columns), 1);
+        }
+    }
 }
 
 /** @brief Cuadrícula 5x4 con un muro; A* Manhattan de 0 a 4 debe rodearlo con coste 8 y 9 vértices. */
 inline GraphSceneData astarScene() {
     using Traits = GraphTraits<TX, std::string, TX>;
     Graph<Traits> graph;
-    constexpr TX columns = 5, rows = 4, spacing = 100;
-    for (TX id{}; id < columns * rows; ++id) graph.addVertex(id, "", id);
-    for (TX row{}; row < rows; ++row) {
-        for (TX column{}; column < columns; ++column) {
-            const TX id = row * columns + column;
-            if (column + 1 < columns && !(column == 1 && row < 2)) graph.addEdge(id, id + 1, 1);
-            if (row + 1 < rows) graph.addEdge(id, id + columns, 1);
-        }
-    }
+    constexpr TX columns = 5, spacing = 100;
+    fillClassicAStarGrid(graph, [](TX id) { return id; });
     const auto cell = [](TX id) { return std::pair<TX, TX>{id % columns, -(id / columns)}; };
     const ManhattanHeuristic heuristic{[&](const auto&, TX id) { return cell(id); }};
     const auto stable = graph.snapshot();

@@ -77,11 +77,9 @@ class FilePersistence {
         return {};
     }
 
-public:
-    /** @brief Escribe en un temporal del mismo directorio y reemplaza el destino al cerrarlo. */
+    // Publica el temporal sin reemplazar si el llamador solicita un archivo nuevo.
     template <typename Container>
-        requires requires(std::ostream& output, const Container& container) { output << container; }
-    [[nodiscard]] static PersistenceResult save(const Container& container, const std::filesystem::path& path) {
+    static PersistenceResult save_object(const Container& container, const std::filesystem::path& path, bool replace) {
         if (path.filename().empty())
             return {PersistenceStatus::OpenError, std::make_error_code(std::errc::invalid_argument)};
 
@@ -103,10 +101,25 @@ public:
             return {PersistenceStatus::WriteError, failure.code()};
         }
 
-        std::filesystem::rename(temporary.path, destination, error);
+        if (replace) std::filesystem::rename(temporary.path, destination, error);
+        else std::filesystem::create_hard_link(temporary.path, destination, error);
         if (error) return {PersistenceStatus::ReplaceError, error};
-        temporary.owned = false;
+        if (replace) temporary.owned = false;
         return {};
+    }
+
+public:
+    /** @brief Escribe en un temporal del mismo directorio y reemplaza el destino al cerrarlo. */
+    template <typename Container>
+        requires requires(std::ostream& output, const Container& container) { output << container; }
+    [[nodiscard]] static PersistenceResult save(const Container& container, const std::filesystem::path& path) {
+        return save_object(container, path, true);
+    }
+
+    template <typename Container>
+        requires requires(std::ostream& output, const Container& container) { output << container; }
+    [[nodiscard]] static PersistenceResult saveNew(const Container& container, const std::filesystem::path& path) {
+        return save_object(container, path, false);
     }
 
     /** @brief Lee un único objeto (espacios finales opcionales) y asigna al destino solo si todo el formato es válido. */

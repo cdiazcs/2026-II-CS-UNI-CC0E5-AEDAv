@@ -1,6 +1,9 @@
 <!-- omit in toc -->
 # 2026-II-CS-UNI-CC0E5-AEDAv
 
+Biblioteca académica de estructuras de datos y algoritmos en C++23 para el curso CC0E5 de la Universidad Nacional de Ingeniería. **AEDAv Algorithm Studio** reúne los laboratorios de contenedores, B+, grafos, A* y R-Tree. La relación de participantes se conserva en [Students.txt](Students.txt).
+
+- [Compilación, ejecución y pruebas](#compilación-ejecución-y-pruebas)
 - [🏛️ I. Arquitectura del Repositorio y Vistas de Subsistemas](#️-i-arquitectura-del-repositorio-y-vistas-de-subsistemas)
   - [1. Vista General del Sistema](#1-vista-general-del-sistema)
   - [2. Jerarquía de Contenedores, Vistas y Sistema de Mixins](#2-jerarquía-de-contenedores-vistas-y-sistema-de-mixins)
@@ -29,6 +32,89 @@
   - [7. Árboles B y B*](#7-árboles-b-y-b)
 
 
+
+---
+
+## Compilación, ejecución y pruebas
+
+`types.h` centraliza los tipos del curso. Los **Traits** definen nodos, tipos y orden. Los **Mixins** aportan operaciones como `Readable`, `Searchable` y `Drawable` a los contenedores que las admiten. El núcleo incluye Vector, Heap, listas, árboles binarios y AVL, HashTable, MerkleTree, árboles B, B* y B+, Graph y R-Tree. Los grafos y el índice espacial encapsulan sus propias páginas o relaciones y su sincronización.
+
+```mermaid
+flowchart LR
+    T[Traits y Mixins] --> C[GeneralContainer]
+    N[GeneralNode] --> C
+    C --> E[Vector, Heap, listas y árboles]
+    E --> A[Algoritmos y trazas]
+    G[Graph y R-Tree] --> A
+    E --> P[Persistencia]
+    G --> P
+    A --> L[Layouts, VisualGraph y escenas]
+    E --> L
+    L --> R[ConsoleGraphRenderer]
+    L --> V[Adaptadores VTK]
+    R --> S[Algorithm Studio]
+    V --> S
+```
+
+- **Persistencia.** `FilePersistence` valida la entrada completa antes de asignar al destino. `BPlusTreePersistence` conserva el orden de construcción mediante el formato BPLUS. La lectura genérica usa la configuración del destino. `GraphPersistence` usa GRAPH y conserva dirección, vértices, aristas, pesos y referencias. Containers prueba la lectura y escritura de 14 combinaciones.
+- **Concurrencia.** B+ y Graph sincronizan sus operaciones mediante un mutex recursivo. Las pruebas de lectores y escritores usan snapshots cuando necesitan una vista estable. El nivel de contención explica por qué el rendimiento puede disminuir al añadir hilos.
+- **Algoritmos.** A* usa el Heap propio y ejecuta la búsqueda sobre una captura estable; Zero es la opción general. Manhattan y Euclidiana se usan en cuadrículas con costes compatibles con sus distancias. R-Tree prepara la inserción, selecciona la hoja, aplica Quadratic Split si procede y publica los cambios de MBR hacia la raíz. Las trazas son opcionales y acotadas, y se reproducen desde eventos de la operación real.
+
+### Terminal
+
+Se requiere GCC con biblioteca estándar que admita C++23, incluida `std::ios::noreplace`, GNU Make y soporte POSIX para la interacción de terminal. Para la configuración alternativa se requiere CMake 3.20 o superior. La comprobación se hizo con GCC 15.2 y CMake 4.2.3.
+
+```bash
+make main
+./main                  # 12 demos históricas
+make demos              # demos adicionales
+./main --all            # demos históricas y adicionales; VTK se omite en esta compilación
+./main --studio
+./main --studio containers
+./main --studio bplus
+./main --studio graph
+./main --studio astar
+./main --studio rtree
+```
+
+```bash
+cmake -S visualization -B build/plain -DAEDAV_WITH_VTK=OFF -DCMAKE_BUILD_TYPE=Release
+cmake --build build/plain -j2
+ctest --test-dir build/plain --output-on-failure
+```
+
+En una terminal, las flechas verticales y Enter navegan por las operaciones. **PgUp/PgDn** cambia de página, **Esc** vuelve y **Q** sale. A* y R-Tree usan también flechas horizontales, **P** para reproducir o pausar y **R** para volver al inicio de la captura. La entrada redirigida acepta los números de las operaciones, uno por línea.
+
+### VTK opcional
+
+Instala el SDK de desarrollo VTK 9.5 con soporte OpenGL y los módulos de renderizado e IO de imágenes. Si CMake no detecta el SDK, añade `-DVTK_DIR=/ruta/al/directorio/con/VTKConfig.cmake` al configurar.
+
+```bash
+cmake -S visualization -B build/vtk -DAEDAV_WITH_VTK=ON -DAEDAV_VTK_RENDER_TESTS=ON
+cmake --build build/vtk -j2
+LP_NUM_THREADS=2 ctest --test-dir build/vtk --output-on-failure
+./build/vtk/aedav_demos --all
+./build/vtk/aedav_demos --studio
+./build/vtk/aedav_vtk --graph --png build/vtk/grafo.png
+```
+
+El visor independiente acepta también `--astar` y `--rtree`. En el Studio, **V** abre el visor y las opciones de exportación de A* y R-Tree guardan el fotograma actual. Para comprobar ventanas usa una sesión gráfica compatible con el SDK. Cuando el backend es offscreen, el Studio informa `SKIP` al abrir una ventana y conserva la exportación cuando hay un contexto OpenGL válido. `LP_NUM_THREADS=2` limita el paralelismo del renderizado por software de Mesa en las pruebas offscreen.
+
+### Pruebas y documentación
+
+```bash
+make test TEST_JOBS=3
+mkdir -p build/tests
+make build/tests/graph_concurrency_test_tsan.run
+bash scripts/check_rules.sh
+doxygen Doxyfile
+```
+
+`make test` ejecuta ASan y UBSan juntos y TSan en binarios aparte. Las pruebas de renderizado se ejecutan desde CTest con VTK. Doxygen genera `build/docs/html/index.html`; Graphviz genera sus diagramas si está disponible. `make docs` arranca un servidor local con Python 3.
+
+Como ejemplo reproducible, en A* la cuadrícula histórica con Manhattan devuelve coste **8** para la ruta de 0 a 4. En R-Tree, el escenario 5 crea una raíz con dos hojas y la consulta `0 0 2 2` devuelve un objeto. Para medir cargas mayores se pueden repetir los benchmarks del Studio con la misma semilla y configuración.
+
+**Límites de la entrega.** Guardar un archivo nuevo sin reemplazar depende de enlaces duros en el mismo sistema de archivos. Si la operación falla, se conserva el destino y se informa el error. El cierre y la publicación del archivo no ofrecen una garantía comprobada ante cortes de energía. La detección de fugas necesita una sesión compatible con LeakSanitizer: si `ptrace` la impide, `ASAN_OPTIONS=detect_leaks=0 make test TEST_JOBS=3` permite ejecutar las demás comprobaciones y deja las fugas pendientes. Para empaquetar el código fuente, excluye `main`, `build/`, `tmp/`, `output/` y las capturas y archivos generados por las demos.
 
 ---
 
@@ -470,7 +556,7 @@ flowchart TB
     subgraph OUTPUT["Grafo Visual Normalizado y Rasterizador"]
         direction TB
         VG["<b>VisualGraph (layouts/visual_graph.h)</b><br/>VisualNode (id, label, x, y, css_class)<br/>VisualEdge (from_id, to_id)"]
-        C2D["<b>Canvas2D (render.h)</b><br/>Matriz 2D de celdas UTF-8 / ANSI<br/>visible_length ANSI-Aware"]
+        C2D["<b>Rasterización (side_by_side.h)</b><br/>Celdas UTF-8 / ANSI<br/>visible_length"]
         REND["<b>ConsoleGraphRenderer</b><br/>Líneas redondeadas, agudas o ASCII"]
         VG --> C2D --> REND
     end
@@ -1185,9 +1271,9 @@ auto painter = [](const std::string& text, MerkleRole role) {
 
 ---
 
-#### D. Lienzo Matricial `Canvas2D` y Trazado de Conexiones Verticales `│`
+#### D. Rasterización de consola y trazado de conexiones verticales `│`
 
-[`Canvas2D`](utilities/render.h) administra una matriz direccionable $(x, y)$ donde cada celda almacena un glifo UTF-8 junto a sus atributos ANSI:
+[`rasterize_console`](utilities/side_by_side.h) interpreta la salida posicionada de consola y compone líneas visibles por celda:
 - **Sin Desfases Geométricos**: Al escribir cadenas formateadas con ANSI en las coordenadas del nodo, las secuencias de escape se asocian a la primera celda visible sin avanzar columnas espaciales en la matriz.
 - **Conexiones Verticales Puras (`│`)**: `MerkleTreeLayout` proyecta aristas verticales con alineación milimétrica entre cada hoja de hash y su dato original subyacente.
 
