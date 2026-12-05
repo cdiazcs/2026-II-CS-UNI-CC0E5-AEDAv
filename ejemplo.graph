@@ -1,0 +1,6 @@
+GRAPH 1
+DIRECTED 0
+VERTICES 4
+[("A":("Inicio",1)),("B":("Intermedio B",2)),("C":("Intermedio C",3)),("D":("Destino",4))]
+EDGES 5
+[(("A":"B"),4),(("A":"C"),2),(("B":"C"),1),(("B":"D"),5),(("C":"D"),3)]
